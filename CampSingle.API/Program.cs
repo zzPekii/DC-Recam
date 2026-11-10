@@ -2,6 +2,7 @@ using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using CampSingle.API.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,6 +47,8 @@ builder.Services.AddAuthorization();
 // 5. Build Application
 // ========================================
 var app = builder.Build();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 using var scope = app.Services.CreateScope();
 
