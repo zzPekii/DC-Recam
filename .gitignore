@@ -1,0 +1,24 @@
+/requirement/
+
+# .NET build output
+**/bin/
+**/obj/
+
+# User-specific IDE files
+.vs/
+.vscode/
+.idea/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.Local.json
+secrets.json
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
