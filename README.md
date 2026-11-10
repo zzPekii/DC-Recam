@@ -22,3 +22,30 @@ Start PostgreSQL from the repository root:
 ```bash
 ./scripts/start-database.sh
 ```
+
+Edit .env and set a local PostgreSQL password.
+
+The script starts the campsingle-postgres container and waits until PostgreSQL is ready at `localhost:5432`.
+
+To stop the database:
+```bash
+docker compose down
+```
+
+## Start the Backend API
+
+From the repository root:
+```bash
+dotnet run --project CampSingle.API/CampSingle.API.csproj
+```
+
+On the first API startup, the configured ApplicationDbContext creates the Identity and business tables in campsingle_db.
+
+To verify the tables:
+```bash
+docker exec -it campsingle-postgres \ psql -U postgres -d campsingle_db -c '\dt'
+```
+To build the complete solution:
+```bash
+dotnet build CampSingle.slnx
+```
