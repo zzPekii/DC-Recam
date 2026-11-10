@@ -1,0 +1,6 @@
+@CampSingle.API_HostAddress = http://localhost:5120
+
+GET {{CampSingle.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
