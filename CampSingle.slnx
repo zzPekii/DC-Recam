@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="CampSingle.Models/CampSingle.Models.csproj" />
+  <Project Path="CampSingle.DataAccess/CampSingle.DataAccess.csproj" />
+  <Project Path="CampSingle.Service/CampSingle.Service.csproj" />
+  <Project Path="CampSingle.Common/CampSingle.Common.csproj" />
+  <Project Path="CampSingle.Repository/CampSingle.Repository.csproj" />
+  <Project Path="CampSingle.API/CampSingle.API.csproj" />
+</Solution>
