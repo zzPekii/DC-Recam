@@ -1,8 +1,13 @@
-
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using CampSingle.API.Middlewares;
 using CampSingle.DataAccess.Data;
 using CampSingle.DataAccess.Data.Seed;
 using CampSingle.Models.Entities;
+using CampSingle.Service.Auditing;
+using CampSingle.Service.Interfaces;
+using CampSingle.Service.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +20,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // ========================================
-// 2. Configure PostgreSQL Database
+// 2. Configure SQL Server database and MongoDB audit storage
 // ========================================
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
@@ -23,7 +28,24 @@ var connectionString = builder.Configuration
         "Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseSqlServer(connectionString));
+
+var mongoConnectionString = builder.Configuration["MongoDb:ConnectionString"]
+    ?? throw new InvalidOperationException(
+        "MongoDB connection string is not configured.");
+
+var mongoDatabase = builder.Configuration["MongoDb:Database"]
+    ?? throw new InvalidOperationException(
+        "MongoDB database name is not configured.");
+
+var mongoCollection = builder.Configuration["MongoDb:RegistrationAuditCollection"]
+    ?? "registration_audit";
+
+builder.Services.AddSingleton<IRegistrationAuditService>(_ =>
+    new MongoRegistrationAuditService(
+        mongoConnectionString,
+        mongoDatabase,
+        mongoCollection));
 
 // ========================================
 // 3. Configure ASP.NET Core Identity
@@ -31,14 +53,68 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services
     .AddIdentityCore<ApplicationUser>()
     .AddRoles<IdentityRole>()
+    .AddSignInManager()
     .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 // ========================================
 // 4. Configure Authentication
 // ========================================
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException(
+        "JWT signing key is not configured.");
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+    ?? throw new InvalidOperationException(
+        "JWT issuer is not configured.");
+
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+    ?? throw new InvalidOperationException(
+        "JWT audience is not configured.");
+
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JWT signing key must be at least 32 bytes.");
+}
+
 builder.Services
-    .AddAuthentication(IdentityConstants.ApplicationScheme)
-    .AddIdentityCookies();
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme =
+            JwtBearerDefaults.AuthenticationScheme;
+
+        options.DefaultChallengeScheme =
+            JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtKey)),
+
+                RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+
+                ClockSkew = TimeSpan.FromSeconds(30)
+            };
+    });
+
 
 // ========================================
 // 5. Configure Authorization
