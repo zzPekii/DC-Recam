@@ -1,21 +1,31 @@
 services:
-  postgres:
-    image: postgres:17
-    container_name: campsingle-postgres
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: campsingle-sqlserver
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-campsingle_db}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:?Set SQLSERVER_SA_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:1433:1433"
     volumes:
-      - campsingle_postgres_data:/var/lib/postgresql/data
+      - campsingle_sqlserver_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-campsingle_db}"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  mongodb:
+    image: mongo:8
+    container_name: campsingle-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - campsingle_mongo_data:/data/db
+
 volumes:
-  campsingle_postgres_data:
+  campsingle_sqlserver_data:
+  campsingle_mongo_data:
