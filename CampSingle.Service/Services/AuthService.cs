@@ -3,6 +3,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using CampSingle.Models.Entities;
+using CampSingle.DataAccess.Data;
+using CampSingle.Service.Auditing;
 using CampSingle.Service.DTOs.Auth;
 using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Identity;
@@ -18,27 +20,51 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly ApplicationDbContext _dbContext;
+    private readonly IRegistrationAuditService _auditService;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
+        ApplicationDbContext dbContext,
+        IRegistrationAuditService auditService,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration)
     {
         _userManager = userManager;
         _roleManager = roleManager;
+        _dbContext = dbContext;
+        _auditService = auditService;
         _signInManager = signInManager;
         _configuration = configuration;
     }
 
-    public async Task<IReadOnlyList<string>> RegisterAsync(RegisterRequestDto request)
+    public async Task<IReadOnlyList<string>> RegisterAsync(
+        RegisterRequestDto request,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken = default)
     {
+        var email = request.Email.Trim();
+        var firstName = request.FirstName.Trim();
+        var lastName = request.LastName.Trim();
+
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName))
+        {
+            return new[] { "Email, first name, and last name are required." };
+        }
+
+        await using var transaction = await _dbContext.Database
+            .BeginTransactionAsync(cancellationToken);
+
         var user = new ApplicationUser
         {
-            UserName = request.Email,
-            Email = request.Email,
+            UserName = email,
+            Email = email,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -50,21 +76,42 @@ public class AuthService : IAuthService
                 .ToList();
         }
 
-        const string userRole = "User";
-        if (!await _roleManager.RoleExistsAsync(userRole))
+        const string agentRole = "Agent";
+        if (!await _roleManager.RoleExistsAsync(agentRole))
         {
-            await _userManager.DeleteAsync(user);
-            return new[] { $"Required role '{userRole}' does not exist." };
+            return new[] { $"Required role '{agentRole}' does not exist." };
         }
 
-        var roleResult = await _userManager.AddToRoleAsync(user, userRole);
+        var roleResult = await _userManager.AddToRoleAsync(user, agentRole);
         if (!roleResult.Succeeded)
         {
-            await _userManager.DeleteAsync(user);
             return roleResult.Errors
                 .Select(error => error.Description)
                 .ToList();
         }
+
+        _dbContext.Agents.Add(new Agent
+        {
+            Id = user.Id,
+            AgentFirstName = firstName,
+            AgentLastName = lastName
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _auditService.RecordRegistrationAsync(
+            new RegistrationAuditEvent
+            {
+                UserId = user.Id,
+                Email = user.Email ?? email,
+                AgentFirstName = firstName,
+                AgentLastName = lastName,
+                IpAddress = ipAddress,
+                UserAgent = userAgent
+            },
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         return Array.Empty<string>();
     }

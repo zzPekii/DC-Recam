@@ -5,6 +5,7 @@ using CampSingle.API.Middlewares;
 using CampSingle.DataAccess.Data;
 using CampSingle.DataAccess.Data.Seed;
 using CampSingle.Models.Entities;
+using CampSingle.Service.Auditing;
 using CampSingle.Service.Interfaces;
 using CampSingle.Service.Services;
 using Microsoft.AspNetCore.Identity;
@@ -19,7 +20,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // ========================================
-// 2. Configure PostgreSQL Database
+// 2. Configure SQL Server database and MongoDB audit storage
 // ========================================
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
@@ -27,7 +28,24 @@ var connectionString = builder.Configuration
         "Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseSqlServer(connectionString));
+
+var mongoConnectionString = builder.Configuration["MongoDb:ConnectionString"]
+    ?? throw new InvalidOperationException(
+        "MongoDB connection string is not configured.");
+
+var mongoDatabase = builder.Configuration["MongoDb:Database"]
+    ?? throw new InvalidOperationException(
+        "MongoDB database name is not configured.");
+
+var mongoCollection = builder.Configuration["MongoDb:RegistrationAuditCollection"]
+    ?? "registration_audit";
+
+builder.Services.AddSingleton<IRegistrationAuditService>(_ =>
+    new MongoRegistrationAuditService(
+        mongoConnectionString,
+        mongoDatabase,
+        mongoCollection));
 
 // ========================================
 // 3. Configure ASP.NET Core Identity

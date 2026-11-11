@@ -11,7 +11,8 @@ public static class RoleSeeder
         string[] roles =
         {
             "Photography Company",
-            "User"
+            "User",
+            "Agent"
         };
 
         // Check each role and create it only when it does not exist.
