@@ -1,4 +1,7 @@
+
+using CampSingle.API.Middlewares;
 using CampSingle.DataAccess.Data;
+using CampSingle.DataAccess.Data.Seed;
 using CampSingle.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -6,17 +9,13 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // ========================================
-// 1. Add Controller Services
+// 1. Configure Controller and OpenAPI
 // ========================================
 builder.Services.AddControllers();
-
-// ========================================
-// 2. Add OpenAPI
-// ========================================
 builder.Services.AddOpenApi();
 
 // ========================================
-// 3. Configure PostgreSQL Database
+// 2. Configure PostgreSQL Database
 // ========================================
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
@@ -27,35 +26,51 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 // ========================================
-// 4. Configure ASP.NET Core Identity
+// 3. Configure ASP.NET Core Identity
 // ========================================
 builder.Services
     .AddIdentityCore<ApplicationUser>()
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
-// Configure Authentication
-builder.Services.AddAuthentication(
-    IdentityConstants.ApplicationScheme
-).AddIdentityCookies();
+// ========================================
+// 4. Configure Authentication
+// ========================================
+builder.Services
+    .AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
 
-// Configure Authorization
+// ========================================
+// 5. Configure Authorization
+// ========================================
 builder.Services.AddAuthorization();
 
 // ========================================
-// 5. Build Application
+// 6. Build Application
 // ========================================
 var app = builder.Build();
 
-using var scope = app.Services.CreateScope();
+// ========================================
+// 7. Initialize Database and Seed Roles
+// ========================================
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider
+        .GetRequiredService<ApplicationDbContext>();
 
-var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await dbContext.Database.EnsureCreatedAsync();
 
-dbContext.Database.EnsureCreated();
+    var roleManager = scope.ServiceProvider
+        .GetRequiredService<RoleManager<IdentityRole>>();
+
+    await RoleSeeder.SeedAsync(roleManager);
+}
 
 // ========================================
-// 6. Configure HTTP Pipeline
+// 8. Configure HTTP Pipeline
 // ========================================
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -64,12 +79,14 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
-
 app.UseAuthorization();
 
 // ========================================
-// 7. Map Controllers
+// 9. Map Controllers
 // ========================================
 app.MapControllers();
 
+// ========================================
+// 10. Run Application
+// ========================================
 app.Run();
