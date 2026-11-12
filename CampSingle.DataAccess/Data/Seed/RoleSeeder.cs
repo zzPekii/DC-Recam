@@ -12,7 +12,8 @@ public static class RoleSeeder
         {
             "Photography Company",
             "User",
-            "Agent"
+            "Agent",
+            "Admin"
         };
 
         // Check each role and create it only when it does not exist.
