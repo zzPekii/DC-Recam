@@ -49,3 +49,8 @@ To build the complete solution:
 ```bash
 dotnet build CampSingle.slnx
 ```
+
+Run the test:
+```bash
+dotnet test CampSingle.slnx
+```

@@ -5,4 +5,5 @@
   <Project Path="CampSingle.Common/CampSingle.Common.csproj" />
   <Project Path="CampSingle.Repository/CampSingle.Repository.csproj" />
   <Project Path="CampSingle.API/CampSingle.API.csproj" />
+  <Project Path="CampSingle.Tests/CampSingle.Tests.csproj" />
 </Solution>
