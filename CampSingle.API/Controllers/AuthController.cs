@@ -44,7 +44,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("users")]
-    [Authorize(Roles = "PhotographyCompany")]
+    [Authorize(Roles = "Photography Company")]
     public async Task<IActionResult> GetUsers([FromQuery] GetUsersQueryDto query, CancellationToken cancellationToken)
     {
         var result = await _authService.GetUsersAsync(query, cancellationToken);

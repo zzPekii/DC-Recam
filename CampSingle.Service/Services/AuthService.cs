@@ -230,9 +230,10 @@ public class AuthService : IAuthService
         {
             Id = u.Id,
             UserName = u.UserName,
+            Email = u.Email,
             PhoneNumber = u.PhoneNumber,
             CreatedAt = u.CreatedAt
-        }).ToListAsync();
+        }).ToListAsync(cancellationToken);
 
         return new PaginatedResponseDto<UserResponseDto>
         {
