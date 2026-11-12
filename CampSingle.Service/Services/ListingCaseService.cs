@@ -104,4 +104,14 @@ public class ListingCaseService : IListingCaseService
             ListingCaseStatus = listingCase.ListCaseStatus
         };
     }
+
+    public Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByAgentAsync(string agentId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByCompanyAsync(string companyId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
 }
