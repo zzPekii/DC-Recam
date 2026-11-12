@@ -10,6 +10,8 @@ using CampSingle.Service.Interfaces;
 using CampSingle.Service.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using CampSingle.Repository.Interfaces;
+using CampSingle.Repository.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,7 +59,7 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
-
+builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 // ========================================
 // 4. Configure Authentication
 // ========================================
