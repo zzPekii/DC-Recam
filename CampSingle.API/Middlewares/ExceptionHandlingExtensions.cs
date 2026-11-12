@@ -32,8 +32,18 @@ public class ExceptionHandlingMiddleware
             logger.LogError(exception, "An unhandled exception occurred.");
             httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
             
+            // Keep production responses generic, but expose the diagnostic message in
+            // the dedicated Testing environment so integration tests can identify
+            // the failing application layer.
+            var environment = httpContext.RequestServices
+                .GetRequiredService<IHostEnvironment>();
+
+            var message = environment.IsEnvironment("Testing")
+                ? exception.Message
+                : "An unexpected error occurred.";
+
             // create error response and return json
-            var response = ApiResponse<object?>.FailureResponse("An unexpected error occurred.", StatusCodes.Status500InternalServerError);
+            var response = ApiResponse<object?>.FailureResponse(message, StatusCodes.Status500InternalServerError);
             await httpContext.Response.WriteAsJsonAsync(response);
         }
     }

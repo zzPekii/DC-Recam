@@ -7,7 +7,7 @@ using System.Security.Claims;
 namespace CampSingle.API.Controllers;
 
 [ApiController]
-[Route("api/listingCase")]
+[Route("api/listingcases")]
 [Authorize(Roles = "Photography Company")]
 public class ListingCaseController : ControllerBase
 {
@@ -18,7 +18,7 @@ public class ListingCaseController : ControllerBase
         _listingCaseService = listingCaseService;
     }
 
-    [HttpPost("listingcases")]
+    [HttpPost]
     public async Task<IActionResult> Create(CreateListingCaseRequestDto request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

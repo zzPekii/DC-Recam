@@ -60,6 +60,7 @@ builder.Services
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
+builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
 // ========================================
 // 4. Configure Authentication
 // ========================================
@@ -193,3 +194,7 @@ app.MapControllers();
 // 10. Run Application
 // ========================================
 app.Run();
+
+public partial class Program
+{
+}
