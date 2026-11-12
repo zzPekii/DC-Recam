@@ -106,7 +106,7 @@ public class ListingCaseService : IListingCaseService
         {
             throw new ArgumentException("PageSize must be between 1 and 100.");
         }
-        var result = await _listingCaseRepository.GetPagedByAgentAsync(companyId, page, pageSize, cancellationToken);
+        var result = await _listingCaseRepository.GetPagedByCompanyAsync(companyId, page, pageSize, cancellationToken);
         var items = result.Items.Select(MapToResponseDto).ToList();
         return (items, result.TotalCount);
     }

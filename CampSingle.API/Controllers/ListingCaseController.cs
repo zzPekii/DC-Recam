@@ -44,7 +44,11 @@ public class ListingCaseController : ControllerBase
         }
 
         var result = await _listingCaseService.GetPagedByCompanyAsync(companyId, page, pageSize, cancellationToken);
-        return Ok(result);
+        return Ok(new
+        {
+            items = result.Items,
+            totalCount = result.TotalCount
+        });
     }
 
     [HttpGet("agent")]
@@ -59,6 +63,10 @@ public class ListingCaseController : ControllerBase
         }
 
         var result = await _listingCaseService.GetPagedByAgentAsync(agentId, page, pageSize, cancellationToken);
-        return Ok(result);
+        return Ok(new
+        {
+            items = result.Items,
+            totalCount = result.TotalCount
+        });
     }
 }
