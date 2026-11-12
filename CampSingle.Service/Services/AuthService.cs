@@ -15,9 +15,7 @@ using CampSingle.Service.DTOs.Common;
 
 namespace CampSingle.Service.Services;
 
-/// <summary>
-/// Handles user authentication and JWT token generation.
-/// </summary>
+// Handles user authentication and JWT token generation.
 public class AuthService : IAuthService
 {
     // manage user create, query, password, role
