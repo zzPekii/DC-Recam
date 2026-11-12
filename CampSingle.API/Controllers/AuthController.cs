@@ -1,5 +1,6 @@
 using CampSingle.Service.DTOs.Auth;
 using CampSingle.Service.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CampSingle.API.Controllers;
@@ -40,5 +41,13 @@ public class AuthController : ControllerBase
         return response is null
             ? Unauthorized(new { Message = "Invalid email or password." })
             : Ok(response);
+    }
+
+    [HttpGet("users")]
+    [Authorize(Roles = "Photography Company")]
+    public async Task<IActionResult> GetUsers([FromQuery] GetUsersQueryDto query, CancellationToken cancellationToken)
+    {
+        var result = await _authService.GetUsersAsync(query, cancellationToken);
+        return Ok(result);
     }
 }

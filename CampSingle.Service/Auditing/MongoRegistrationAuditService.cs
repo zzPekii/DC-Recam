@@ -41,7 +41,8 @@ public sealed class MongoRegistrationAuditService : IRegistrationAuditService
     private sealed class RegistrationAuditDocument
     {
         [BsonId]
-        public Guid Id { get; init; }
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid Id { get; set; } = Guid.NewGuid();
 
         [BsonElement("eventType")]
         public string EventType { get; init; } = string.Empty;
