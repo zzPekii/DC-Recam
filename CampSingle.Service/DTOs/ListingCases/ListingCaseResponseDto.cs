@@ -1,7 +1,7 @@
+using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
 
 namespace CampSingle.Service.DTOs.ListingCases;
-
 public class ListingCaseResponseDto
 {
     public int Id { get; set; }

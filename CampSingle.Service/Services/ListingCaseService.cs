@@ -45,11 +45,6 @@ public class ListingCaseService : IListingCaseService
 
     public async Task<ListingCaseResponseDto> CreateAsync(CreateListingCaseRequestDto request, string userId, CancellationToken cancellationToken = default)
     {
-        // 1. 验证业务规则
-        // 2. 创建 ListingCase Entity
-        // 3. 设置 Created、UserId、CreatedAt
-        // 4. 调用 Repository 保存
-        // 5. 转换成 Response DTO
         var validationErrors = ValidateRequrest(request, userId);
 
         if (validationErrors.Count > 0)
@@ -59,7 +54,6 @@ public class ListingCaseService : IListingCaseService
 
         var listingCase = new ListingCase
         {
-            // 不设置 Id，由 SQL Server 自动生成
             Title = request.Title.Trim(),
             Description = request.Description?.Trim(),
             Street = request.Street.Trim(),
@@ -82,6 +76,43 @@ public class ListingCaseService : IListingCaseService
         };
         await _listingCaseRepository.CreateAsync(listingCase, cancellationToken);
         
+        return MapToResponseDto(listingCase);
+    }
+
+    public async Task<(IReadOnlyList<ListingCaseResponseDto> Items, int TotalCount)> GetPagedByAgentAsync(string agentId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        if (page < 1)
+        {
+            throw new ArgumentException("Page must be greater than zero.");
+        }
+        if (pageSize < 1 || pageSize > 100)
+        {
+            throw new ArgumentException("PageSize must be between 1 and 100.");
+        }
+
+        var result = await _listingCaseRepository.GetPagedByAgentAsync(agentId, page, pageSize, cancellationToken);
+        var items = result.Items.Select(MapToResponseDto).ToList();
+        return (items, result.TotalCount);
+
+    }
+
+    public async Task<(IReadOnlyList<ListingCaseResponseDto> Items, int TotalCount)> GetPagedByCompanyAsync(string companyId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        if (page < 1)
+        {
+            throw new ArgumentException("Page must be greater than zero.");
+        }
+        if (pageSize < 1 || pageSize > 100)
+        {
+            throw new ArgumentException("PageSize must be between 1 and 100.");
+        }
+        var result = await _listingCaseRepository.GetPagedByAgentAsync(companyId, page, pageSize, cancellationToken);
+        var items = result.Items.Select(MapToResponseDto).ToList();
+        return (items, result.TotalCount);
+    }
+
+    private static ListingCaseResponseDto MapToResponseDto(ListingCase listingCase)
+    {
         return new ListingCaseResponseDto
         {
             Id = listingCase.Id,
@@ -103,15 +134,5 @@ public class ListingCaseService : IListingCaseService
             SaleCategory = listingCase.SaleCategory,
             ListingCaseStatus = listingCase.ListCaseStatus
         };
-    }
-
-    public Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByAgentAsync(string agentId, int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        throw new NotImplementedException();
-    }
-
-    public Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByCompanyAsync(string companyId, int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        throw new NotImplementedException();
     }
 }
