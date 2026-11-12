@@ -18,11 +18,22 @@ namespace CampSingle.Service.Services;
 /// </summary>
 public class AuthService : IAuthService
 {
+    // manage user create, query, password, role
     private readonly UserManager<ApplicationUser> _userManager;
+
+    // manage create, query, role
     private readonly RoleManager<IdentityRole> _roleManager;
+
+    // EF core db context, do query operation
     private readonly ApplicationDbContext _dbContext;
+
+    // record regiester log into MongoDB
     private readonly IRegistrationAuditService _auditService;
+
+    // process login, password verify, login status
     private readonly SignInManager<ApplicationUser> _signInManager;
+
+    // read application, eg. JWT
     private readonly IConfiguration _configuration;
 
     public AuthService(
@@ -41,12 +52,16 @@ public class AuthService : IAuthService
         _configuration = configuration;
     }
 
+    // register a new agent account asynchronously
+    // return a empty list if registration succeed
+    // return a list of error msg if register fail
     public async Task<IReadOnlyList<string>> RegisterAsync(
         RegisterRequestDto request,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken = default)
     {
+        // filte user input
         var email = request.Email.Trim();
         var firstName = request.FirstName.Trim();
         var lastName = request.LastName.Trim();
@@ -58,8 +73,8 @@ public class AuthService : IAuthService
             return new[] { "Email, first name, and last name are required." };
         }
 
-        await using var transaction = await _dbContext.Database
-            .BeginTransactionAsync(cancellationToken);
+        // create a new application user object for identity
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var user = new ApplicationUser
         {
@@ -71,9 +86,7 @@ public class AuthService : IAuthService
         var createResult = await _userManager.CreateAsync(user, request.Password);
         if (!createResult.Succeeded)
         {
-            return createResult.Errors
-                .Select(error => error.Description)
-                .ToList();
+            return createResult.Errors.Select(error => error.Description).ToList();
         }
 
         const string agentRole = "Agent";
@@ -85,9 +98,7 @@ public class AuthService : IAuthService
         var roleResult = await _userManager.AddToRoleAsync(user, agentRole);
         if (!roleResult.Succeeded)
         {
-            return roleResult.Errors
-                .Select(error => error.Description)
-                .ToList();
+            return roleResult.Errors.Select(error => error.Description).ToList();
         }
 
         _dbContext.Agents.Add(new Agent
@@ -120,8 +131,7 @@ public class AuthService : IAuthService
     // when authentication succeeds.
     public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto request)
     {
-        var user = await _userManager.FindByEmailAsync(
-            request.Email);
+        var user = await _userManager.FindByEmailAsync(request.Email);
 
         // reject unknown or deleted accounts.
         if (user == null || user.IsDeleted)
