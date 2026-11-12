@@ -92,7 +92,7 @@ public class ApplicationDbContext
 
             entity.Property(e => e.Title)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(255);
 
             entity.Property(e => e.Description)
                 .HasColumnType("text");
