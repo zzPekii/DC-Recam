@@ -1,6 +1,7 @@
 using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Repository.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace CampSingle.Repository.Repositories;
 
@@ -19,5 +20,21 @@ public sealed class ListingCaseRepository : IListingCaseRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return listingCase;
+    }
+
+    public async Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByAgentAsync(string agentId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.ListingCases.AsNoTracking().Where(x => !x.IsDeleted && x.AgentListingCases.Any(a => a.AgentId == agentId));
+        var items = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var totalCount = await query.CountAsync(cancellationToken);
+        return (items, totalCount);
+    }
+
+    public async Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByCompanyAsync(string companyId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.ListingCases.AsNoTracking().Where(x => !x.IsDeleted && x.UserId == companyId);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, totalCount);
     }
 }
