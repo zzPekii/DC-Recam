@@ -4,16 +4,21 @@ using CampSingle.Models.Enums;
 using CampSingle.Repository.Interfaces;
 using CampSingle.Service.DTOs.ListingCases;
 using CampSingle.Service.Interfaces;
+using CampSingle.Service.Auditing;
 
 namespace CampSingle.Service.Services;
 
 public class ListingCaseService : IListingCaseService
 {
     private readonly IListingCaseRepository _listingCaseRepository;
+    private readonly ICaseHistoryService _caseHistoryService;
 
-    public ListingCaseService(IListingCaseRepository listingCaseRepository)
+    public ListingCaseService(
+        IListingCaseRepository listingCaseRepository,
+        ICaseHistoryService caseHistoryService)
     {
         _listingCaseRepository = listingCaseRepository;
+        _caseHistoryService = caseHistoryService;
     }
 
     private static IReadOnlyList<string> ValidateRequrest(CreateListingCaseRequestDto request, string userId)
@@ -134,5 +139,108 @@ public class ListingCaseService : IListingCaseService
             SaleCategory = listingCase.SaleCategory,
             ListingCaseStatus = listingCase.ListCaseStatus
         };
+    }
+
+    public async Task<ListingCaseResponseDto> UpdateAsync(int id, UpdateListingCaseRequestDto request, string adminUserId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(adminUserId))
+        {
+            throw new ValidationException(
+                "Authenticated admin user is required.");
+        }
+
+        if (request.PropertyType == PropertyType.Unspecified)
+        {
+            throw new ValidationException(
+                "PropertyType must be specified.");
+        }
+
+        if (request.SaleCategory == SaleCategory.Unspecified)
+        {
+            throw new ValidationException(
+                "SaleCategory must be specified.");
+        }
+
+        var listingCase = await _listingCaseRepository.GetByIdAsync(
+            id,
+            cancellationToken);
+
+        if (listingCase is null)
+        {
+            throw new KeyNotFoundException(
+                $"ListingCase with id '{id}' was not found.");
+        }
+
+        var changes = new List<CaseHistoryChange>();
+
+        AddChange(changes, "Title", listingCase.Title, request.Title);
+        AddChange(changes, "Description", listingCase.Description, request.Description);
+        AddChange(changes, "Street", listingCase.Street, request.Street);
+        AddChange(changes, "City", listingCase.City, request.City);
+        AddChange(changes, "State", listingCase.State, request.State);
+        AddChange(changes, "Postcode", listingCase.Postcode, request.Postcode);
+        AddChange(changes, "Longitude", listingCase.Longitude, request.Longitude.ToString());
+        AddChange(changes, "Latitude", listingCase.Latitude, request.Latitude.ToString());
+        AddChange(changes, "Price", listingCase.Price, request.Price.ToString());
+        AddChange(changes, "Bedrooms", listingCase.Bedrooms, request.Bedrooms.ToString());
+        AddChange(changes, "Bathrooms", listingCase.Bathrooms, request.Bathrooms.ToString());
+        AddChange(changes, "Garages", listingCase.Garages, request.Garages.ToString());
+        AddChange(changes, "FloorArea", listingCase.FloorArea, request.FloorArea.ToString());
+        AddChange(changes, "PropertyType", listingCase.PropertyType, request.PropertyType);
+        AddChange(changes, "SaleCategory", listingCase.SaleCategory, request.SaleCategory);
+
+        listingCase.Title = request.Title.Trim();
+        listingCase.Description = request.Description?.Trim();
+        listingCase.Street = request.Street.Trim();
+        listingCase.City = request.City.Trim();
+        listingCase.State = request.State.Trim();
+        listingCase.Postcode = request.Postcode.Trim();
+        listingCase.Longitude = request.Longitude;
+        listingCase.Latitude = request.Latitude;
+        listingCase.Price = request.Price;
+        listingCase.Bedrooms = request.Bedrooms;
+        listingCase.Bathrooms = request.Bathrooms;
+        listingCase.Garages = request.Garages;
+        listingCase.FloorArea = request.FloorArea;
+        listingCase.PropertyType = request.PropertyType;
+        listingCase.SaleCategory = request.SaleCategory;
+
+        await _listingCaseRepository.UpdateAsync(
+            listingCase,
+            cancellationToken);
+
+        await _caseHistoryService.RecordAsync(
+            new CaseHistoryEvent
+            {
+                ListingCaseId = listingCase.Id,
+                AdminUserId = adminUserId,
+                Action = "Updated",
+                Changes = changes
+            },
+            cancellationToken);
+
+        return MapToResponseDto(listingCase);
+    }
+
+    private static void AddChange(
+        ICollection<CaseHistoryChange> changes,
+        string field,
+        object? oldValue,
+        object? newValue)
+    {
+        var oldText = oldValue?.ToString();
+        var newText = newValue?.ToString();
+
+        if (oldText == newText)
+        {
+            return;
+        }
+
+        changes.Add(new CaseHistoryChange
+        {
+            Field = field,
+            OldValue = oldText,
+            NewValue = newText
+        });
     }
 }

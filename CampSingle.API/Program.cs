@@ -49,6 +49,16 @@ builder.Services.AddSingleton<IRegistrationAuditService>(_ =>
         mongoDatabase,
         mongoCollection));
 
+var caseHistoryCollection = builder.Configuration[
+    "MongoDb:CaseHistoryCollection"]
+    ?? "case_history";
+
+builder.Services.AddSingleton<ICaseHistoryService>(_ =>
+    new MongoCaseHistoryService(
+        mongoConnectionString,
+        mongoDatabase,
+        caseHistoryCollection));
+
 // ========================================
 // 3. Configure ASP.NET Core Identity
 // ========================================
