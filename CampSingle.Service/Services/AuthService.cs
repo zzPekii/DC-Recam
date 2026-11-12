@@ -10,6 +10,8 @@ using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
+using CampSingle.Service.DTOs.Common;
 
 namespace CampSingle.Service.Services;
 
@@ -209,6 +211,36 @@ public class AuthService : IAuthService
             UserId = user.Id,
             Email = user.Email ?? string.Empty,
             Roles = roles.ToList()
+        };
+    }
+
+    // get users method
+    public async Task<PaginatedResponseDto<UserResponseDto>> GetUsersAsync(GetUsersQueryDto query, CancellationToken cancellationToken = default)
+    {
+        // build the query and exclude soft-deleted users
+        var userQuery = _userManager.Users.AsNoTracking().Where(u => !u.IsDeleted);
+
+        // count all users which is matching
+        var totalCount = await userQuery.CountAsync(cancellationToken);
+
+        var skip = (query.PageNumber - 1) * query.PageSize;
+
+        // ordering and pagination
+        var users = await userQuery.OrderBy(u => u.Id).Skip(skip).Take(query.PageSize).Select(u => new UserResponseDto
+        {
+            Id = u.Id,
+            UserName = u.UserName,
+            PhoneNumber = u.PhoneNumber,
+            CreatedAt = u.CreatedAt
+        }).ToListAsync();
+
+        return new PaginatedResponseDto<UserResponseDto>
+        {
+            Items = users,
+            PageNumber = query.PageNumber,
+            PageSize = query.PageSize,
+            TotalCount = totalCount,
+            TotalPages = (int)Math.Ceiling((double)totalCount / query.PageSize)
         };
     }
 }

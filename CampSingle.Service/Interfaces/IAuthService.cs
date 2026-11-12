@@ -1,4 +1,5 @@
 using CampSingle.Service.DTOs.Auth;
+using CampSingle.Service.DTOs.Common;
 
 namespace CampSingle.Service.Interfaces;
 
@@ -9,4 +10,6 @@ public interface IAuthService
 
     // response is nullable
     Task<LoginResponseDto?> LoginAsync(LoginRequestDto request);
+
+    Task<PaginatedResponseDto<UserResponseDto>> GetUsersAsync(GetUsersQueryDto query, CancellationToken cancellationToken = default);
 }
