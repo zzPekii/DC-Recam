@@ -40,7 +40,7 @@ public class ListingCase
 
     public SaleCategory SaleCategory { get; set; }
 
-    public ListingCaseStatus ListcaseStatus { get; set; }
+    public ListingCaseStatus ListCaseStatus { get; set; }
 
     // Foreign Key
     public string UserId { get; set; } = string.Empty;

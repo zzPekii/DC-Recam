@@ -92,7 +92,7 @@ public class ApplicationDbContext
 
             entity.Property(e => e.Title)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(255);
 
             entity.Property(e => e.Description)
                 .HasColumnType("text");
@@ -134,7 +134,7 @@ public class ApplicationDbContext
             entity.Property(e => e.SaleCategory)
                 .HasConversion<int>();
 
-            entity.Property(e => e.ListcaseStatus)
+            entity.Property(e => e.ListCaseStatus)
                 .HasConversion<int>();
 
             entity.HasOne(e => e.User)

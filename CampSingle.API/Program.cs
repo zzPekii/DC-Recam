@@ -10,6 +10,8 @@ using CampSingle.Service.Interfaces;
 using CampSingle.Service.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using CampSingle.Repository.Interfaces;
+using CampSingle.Repository.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,7 +59,7 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
-
+builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 // ========================================
 // 4. Configure Authentication
 // ========================================
@@ -131,33 +133,31 @@ var app = builder.Build();
 // ========================================
 using (var scope = app.Services.CreateScope())
 {
-    var dbContext = scope.ServiceProvider
-        .GetRequiredService<ApplicationDbContext>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
     await dbContext.Database.EnsureCreatedAsync();
 
-    var roleManager = scope.ServiceProvider
-        .GetRequiredService<RoleManager<IdentityRole>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
     await RoleSeeder.SeedAsync(roleManager);
 
     if (app.Environment.IsDevelopment())
-{
-    var email = builder.Configuration["Seed:PhotographyCompany:Email"];
-    var password = builder.Configuration["Seed:PhotographyCompany:Password"];
-
-    if (!string.IsNullOrWhiteSpace(email) &&
-        !string.IsNullOrWhiteSpace(password))
     {
-        var userManager = scope.ServiceProvider
-            .GetRequiredService<UserManager<ApplicationUser>>();
+        var email = builder.Configuration["Seed:PhotographyCompany:Email"];
+        var password = builder.Configuration["Seed:PhotographyCompany:Password"];
 
-        await PhotographyCompanySeeder.SeedAsync(
-            userManager,
-            email,
-            password);
+        if (!string.IsNullOrWhiteSpace(email) &&
+            !string.IsNullOrWhiteSpace(password))
+        {
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            await PhotographyCompanySeeder.SeedAsync(
+                userManager,
+                email,
+                password);
+        }
     }
-}
 }
 
 // ========================================
