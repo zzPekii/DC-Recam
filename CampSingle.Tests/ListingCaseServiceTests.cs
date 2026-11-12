@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
 using CampSingle.Repository.Interfaces;
+using CampSingle.Service.Auditing;
 using CampSingle.Service.DTOs.ListingCases;
 using CampSingle.Service.Services;
 
@@ -13,8 +14,7 @@ public class ListingCaseServiceTests
     public async Task CreateAsync_ValidRequest_CreatesListingCase()
     {
         var repository = new FakeListingCaseRepository();
-        var service = new ListingCaseService(repository);
-
+        var service = CreateService(repository);
         var request = new CreateListingCaseRequestDto
         {
             Title = "Modern Family House",
@@ -47,7 +47,7 @@ public class ListingCaseServiceTests
     public async Task CreateAsync_WhitespaceTitle_ThrowsValidationException()
     {
         var repository = new FakeListingCaseRepository();
-        var service = new ListingCaseService(repository);
+        var service = CreateService(repository);
 
         var request = new CreateListingCaseRequestDto
         {
@@ -81,7 +81,7 @@ public class ListingCaseServiceTests
             },
             AgentTotalCount = 3
         };
-        var service = new ListingCaseService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetPagedByAgentAsync("agent-1", 1, 20);
 
@@ -112,7 +112,7 @@ public class ListingCaseServiceTests
             },
             CompanyTotalCount = 1
         };
-        var service = new ListingCaseService(repository);
+        var service = CreateService(repository);
 
         var result = await service.GetPagedByCompanyAsync("company-1", 2, 10);
 
@@ -125,15 +125,108 @@ public class ListingCaseServiceTests
     [Fact]
     public async Task GetPagedByAgentAsync_InvalidPage_ThrowsArgumentException()
     {
-        var service = new ListingCaseService(new FakeListingCaseRepository());
+        var service = CreateService(new FakeListingCaseRepository());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetPagedByAgentAsync("agent-1", 0, 20));
     }
 
+    [Fact]
+    public async Task UpdateAsync_ValidRequest_UpdatesListingCaseAndRecordsHistory()
+    {
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = new ListingCase
+            {
+                Id = 11,
+                Title = "Old title",
+                Description = "Old description",
+                Street = "1 Old Street",
+                City = "Sydney",
+                State = "NSW",
+                Postcode = "2000",
+                Price = 500000,
+                Bedrooms = 2,
+                Bathrooms = 1,
+                Garages = 1,
+                FloorArea = 100,
+                PropertyType = PropertyType.House,
+                SaleCategory = SaleCategory.ForSale,
+                ListCaseStatus = ListingCaseStatus.Created,
+                UserId = "company-1"
+            }
+        };
+        var history = new FakeCaseHistoryService();
+        var service = new ListingCaseService(repository, history);
+
+        var result = await service.UpdateAsync(
+            11,
+            new UpdateListingCaseRequestDto
+            {
+                Title = "Updated title",
+                Description = "Updated description",
+                Street = "2 New Street",
+                City = "Melbourne",
+                State = "VIC",
+                Postcode = "3000",
+                Price = 650000,
+                Bedrooms = 3,
+                Bathrooms = 2,
+                Garages = 2,
+                FloorArea = 140,
+                PropertyType = PropertyType.Apartment,
+                SaleCategory = SaleCategory.ForSale
+            },
+            "admin-1");
+
+        Assert.Equal("Updated title", result.Title);
+        Assert.Equal("Melbourne", result.City);
+        Assert.Equal(650000, result.Price);
+        Assert.Same(repository.ListingCaseToReturn, repository.UpdatedListingCase);
+        Assert.NotNull(history.RecordedEvent);
+        Assert.Equal(11, history.RecordedEvent!.ListingCaseId);
+        Assert.Equal("admin-1", history.RecordedEvent.AdminUserId);
+        Assert.Contains(history.RecordedEvent.Changes, change =>
+            change.Field == "Title" &&
+            change.OldValue == "Old title" &&
+            change.NewValue == "Updated title");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MissingListingCase_ThrowsKeyNotFoundException()
+    {
+        var service = CreateService(new FakeListingCaseRepository());
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.UpdateAsync(
+                999,
+                new UpdateListingCaseRequestDto
+                {
+                    Title = "Updated title",
+                    Street = "1 Test Street",
+                    City = "Sydney",
+                    State = "NSW",
+                    Postcode = "2000",
+                    PropertyType = PropertyType.House,
+                    SaleCategory = SaleCategory.ForSale
+                },
+                "admin-1"));
+    }
+
+    private static ListingCaseService CreateService(
+        FakeListingCaseRepository repository,
+        FakeCaseHistoryService? history = null)
+    {
+        return new ListingCaseService(
+            repository,
+            history ?? new FakeCaseHistoryService());
+    }
+
     private sealed class FakeListingCaseRepository : IListingCaseRepository
     {
         public ListingCase? SavedListingCase { get; private set; }
+        public ListingCase? ListingCaseToReturn { get; init; }
+        public ListingCase? UpdatedListingCase { get; private set; }
 
         public IReadOnlyList<ListingCase> AgentItems { get; init; } = [];
         public int AgentTotalCount { get; init; }
@@ -151,6 +244,11 @@ public class ListingCaseServiceTests
             return Task.FromResult(listingCase);
         }
 
+        public Task<ListingCase?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ListingCaseToReturn);
+        }
+
         public Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByAgentAsync(string agentId, int page, int pageSize, CancellationToken cancellationToken = default)
         {
             LastAgentId = agentId;
@@ -161,6 +259,25 @@ public class ListingCaseServiceTests
         {
             LastCompanyId = companyId;
             return Task.FromResult((CompanyItems, CompanyTotalCount));
+        }
+
+        public Task UpdateAsync(ListingCase listingCase, CancellationToken cancellationToken = default)
+        {
+            UpdatedListingCase = listingCase;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeCaseHistoryService : ICaseHistoryService
+    {
+        public CaseHistoryEvent? RecordedEvent { get; private set; }
+
+        public Task RecordAsync(
+            CaseHistoryEvent historyEvent,
+            CancellationToken cancellationToken = default)
+        {
+            RecordedEvent = historyEvent;
+            return Task.CompletedTask;
         }
     }
 }

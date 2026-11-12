@@ -18,4 +18,8 @@ public interface IListingCaseRepository
         int pageSize,
         CancellationToken cancellationToken = default
     );
+
+    Task<ListingCase?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    Task UpdateAsync(ListingCase listingCase, CancellationToken cancellationToken = default);
 }

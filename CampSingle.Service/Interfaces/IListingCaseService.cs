@@ -17,4 +17,10 @@ public interface IListingCaseService
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    Task<ListingCaseResponseDto> UpdateAsync(
+        int id,
+        UpdateListingCaseRequestDto request,
+        string adminUserId,
+        CancellationToken cancellationToken = default);
 }

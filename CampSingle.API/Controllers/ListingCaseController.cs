@@ -69,4 +69,19 @@ public class ListingCaseController : ControllerBase
             totalCount = result.TotalCount
         });
     }
+
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Update(int id, UpdateListingCaseRequestDto request, CancellationToken cancellationToken)
+    {
+        var adminUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(adminUserId))
+        {
+            return Unauthorized(new {Message = "Admin user identity is missing."});
+        }
+
+        var response = await _listingCaseService.UpdateAsync(id, request, adminUserId, cancellationToken);
+        return Ok(response);
+    }
 }

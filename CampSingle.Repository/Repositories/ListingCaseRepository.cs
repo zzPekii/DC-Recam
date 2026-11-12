@@ -37,4 +37,14 @@ public sealed class ListingCaseRepository : IListingCaseRepository
         var items = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         return (items, totalCount);
     }
+
+    public async Task UpdateAsync(ListingCase listingCase, CancellationToken cancellationToken = default)
+    {
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<ListingCase?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ListingCases.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
+    }
 }
