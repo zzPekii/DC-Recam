@@ -5,4 +5,17 @@ namespace CampSingle.Repository.Interfaces;
 public interface IListingCaseRepository
 {
     Task<ListingCase> CreateAsync(ListingCase listingCase, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByCompanyAsync(
+        string companyId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<(IReadOnlyList<ListingCase> Items, int TotalCount)> GetPagedByAgentAsync(
+        string agentId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    );
 }

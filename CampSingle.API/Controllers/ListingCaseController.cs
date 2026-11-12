@@ -8,7 +8,7 @@ namespace CampSingle.API.Controllers;
 
 [ApiController]
 [Route("api/listingcases")]
-[Authorize(Roles = "Photography Company")]
+[Authorize]
 public class ListingCaseController : ControllerBase
 {
     private readonly IListingCaseService _listingCaseService;
@@ -19,6 +19,7 @@ public class ListingCaseController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Photography Company")]
     public async Task<IActionResult> Create(CreateListingCaseRequestDto request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -29,5 +30,43 @@ public class ListingCaseController : ControllerBase
         var response = await _listingCaseService.CreateAsync(request, userId, cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpGet("company")]
+    [Authorize(Roles = "Photography Company")]
+    public async Task<IActionResult> GetByCompany(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var companyId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(companyId))
+        {
+            return Unauthorized(new {Message = "User identity is missing."});
+        }
+
+        var result = await _listingCaseService.GetPagedByCompanyAsync(companyId, page, pageSize, cancellationToken);
+        return Ok(new
+        {
+            items = result.Items,
+            totalCount = result.TotalCount
+        });
+    }
+
+    [HttpGet("agent")]
+    [Authorize(Roles = "Agent")]
+    public async Task<IActionResult> GetByAgent(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var agentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(agentId))
+        {
+            return Unauthorized(new {Message = "User identity is missing."});
+        }
+
+        var result = await _listingCaseService.GetPagedByAgentAsync(agentId, page, pageSize, cancellationToken);
+        return Ok(new
+        {
+            items = result.Items,
+            totalCount = result.TotalCount
+        });
     }
 }
