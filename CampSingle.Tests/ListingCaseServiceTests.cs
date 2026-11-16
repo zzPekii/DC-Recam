@@ -244,6 +244,11 @@ public class ListingCaseServiceTests
             return Task.FromResult(listingCase);
         }
 
+        public Task DeleteAsync(ListingCase listingCase, CancellationToken cancellationToken = default)
+        {
+            throw new NotImplementedException();
+        }
+
         public Task<ListingCase?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ListingCaseToReturn);

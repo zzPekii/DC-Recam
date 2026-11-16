@@ -47,4 +47,10 @@ public sealed class ListingCaseRepository : IListingCaseRepository
     {
         return await _dbContext.ListingCases.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
     }
+
+    public async Task DeleteAsync(ListingCase listingCase, CancellationToken cancellationToken = default)
+    {
+        _dbContext.ListingCases.Remove(listingCase);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
 }
