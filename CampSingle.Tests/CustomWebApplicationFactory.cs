@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using CampSingle.Service.Auditing;
 
 namespace CampSingle.Tests;
 
@@ -31,6 +32,8 @@ public sealed class CustomWebApplicationFactory
 
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<ICaseHistoryService>();
+            services.AddSingleton<ICaseHistoryService, RecordingCaseHistoryService>();
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthHandler.TestScheme;
@@ -62,10 +65,17 @@ internal sealed class TestAuthHandler
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
+        var userId = Request.Headers.TryGetValue("X-Test-User", out var userHeader)
+            ? userHeader.ToString()
+            : "integration-test-user";
+        var role = Request.Headers.TryGetValue("X-Test-Role", out var roleHeader)
+            ? roleHeader.ToString()
+            : "Photography Company";
+
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, "integration-test-user"),
-            new Claim(ClaimTypes.Role, "Photography Company")
+            new Claim(ClaimTypes.NameIdentifier, userId),
+            new Claim(ClaimTypes.Role, role)
         };
 
         var identity = new ClaimsIdentity(claims, TestScheme);
@@ -73,5 +83,18 @@ internal sealed class TestAuthHandler
         var ticket = new AuthenticationTicket(principal, TestScheme);
 
         return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}
+
+internal sealed class RecordingCaseHistoryService : ICaseHistoryService
+{
+    public List<CaseHistoryEvent> Events { get; } = [];
+
+    public Task RecordAsync(
+        CaseHistoryEvent historyEvent,
+        CancellationToken cancellationToken = default)
+    {
+        Events.Add(historyEvent);
+        return Task.CompletedTask;
     }
 }

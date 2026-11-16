@@ -278,7 +278,7 @@ public class ListingCaseService : IListingCaseService
             {
                 ListingCaseId = toBeDeleted.Id,
                 AdminUserId = currentUserId,
-                Action = "Deteled",
+                Action = "Deleted",
                 Changes = changes
             },
             cancellationToken);

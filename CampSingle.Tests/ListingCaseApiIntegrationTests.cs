@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using CampSingle.Models.Enums;
 using CampSingle.Service.DTOs.ListingCases;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CampSingle.Tests;
 
@@ -50,6 +51,48 @@ public class ListingCaseApiIntegrationTests
         Assert.True(result!.Id > 0);
         Assert.Equal("Integration Test House", result.Title);
         Assert.Equal(ListingCaseStatus.Created, result.ListingCaseStatus);
+    }
+
+    [Fact]
+    public async Task DeleteListingCase_EnforcesOwnershipAndRecordsAudit()
+    {
+        using var ownerClient = CreateAuthenticatedClient("delete-owner");
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        using var otherCompanyClient = CreateAuthenticatedClient("other-company");
+        var forbidden = await otherCompanyClient.DeleteAsync(
+            $"/api/listingcases/{created!.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var deleted = await ownerClient.DeleteAsync(
+            $"/api/listingcases/{created.Id}");
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+        var nonexistent = await ownerClient.DeleteAsync(
+            $"/api/listingcases/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, nonexistent.StatusCode);
+
+        var history = _factory.Services
+            .GetRequiredService<CampSingle.Service.Auditing.ICaseHistoryService>()
+            as RecordingCaseHistoryService;
+        Assert.NotNull(history);
+        var deleteEvent = Assert.Single(history.Events, e =>
+            e.ListingCaseId == created.Id && e.Action == "Deleted");
+        Assert.Equal("delete-owner", deleteEvent.AdminUserId);
+    }
+
+    private HttpClient CreateAuthenticatedClient(string userId)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Auth", "true");
+        client.DefaultRequestHeaders.Add("X-Test-User", userId);
+        return client;
     }
 
     private static CreateListingCaseRequestDto CreateRequest()

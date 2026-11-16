@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using CampSingle.Common.Utilities;
 
 namespace CampSingle.API.Middlewares;
@@ -30,7 +31,15 @@ public class ExceptionHandlingMiddleware
         {
             // log error and set status code 500
             logger.LogError(exception, "An unhandled exception occurred.");
-            httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            var statusCode = exception switch
+            {
+                UnauthorizedAccessException => StatusCodes.Status403Forbidden,
+                KeyNotFoundException => StatusCodes.Status404NotFound,
+                ValidationException => StatusCodes.Status400BadRequest,
+                ArgumentException => StatusCodes.Status400BadRequest,
+                _ => StatusCodes.Status500InternalServerError
+            };
+            httpContext.Response.StatusCode = statusCode;
             
             // Keep production responses generic, but expose the diagnostic message in
             // the dedicated Testing environment so integration tests can identify
@@ -43,7 +52,7 @@ public class ExceptionHandlingMiddleware
                 : "An unexpected error occurred.";
 
             // create error response and return json
-            var response = ApiResponse<object?>.FailureResponse(message, StatusCodes.Status500InternalServerError);
+            var response = ApiResponse<object?>.FailureResponse(message, statusCode);
             await httpContext.Response.WriteAsJsonAsync(response);
         }
     }
