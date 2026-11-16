@@ -197,7 +197,7 @@ public class ApplicationDbContext
             entity.HasOne(e => e.ListingCase)
                 .WithMany(l => l.CaseContacts)
                 .HasForeignKey(e => e.ListingCaseId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // MediaAsset
@@ -227,7 +227,7 @@ public class ApplicationDbContext
             entity.HasOne(e => e.ListingCase)
                 .WithMany(l => l.MediaAssets)
                 .HasForeignKey(e => e.ListingCaseId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(e => e.User)
                 .WithMany(u => u.MediaAssets)
@@ -252,7 +252,7 @@ public class ApplicationDbContext
             entity.HasOne(e => e.ListingCase)
                 .WithMany(l => l.AgentListingCases)
                 .HasForeignKey(e => e.ListingCaseId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // AgentPhotographyCompany: composite key
