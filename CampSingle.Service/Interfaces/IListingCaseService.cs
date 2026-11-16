@@ -23,4 +23,6 @@ public interface IListingCaseService
         UpdateListingCaseRequestDto request,
         string adminUserId,
         CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(string currentUserId, int listingCaseId, CancellationToken cancellationToken = default);
 }

@@ -205,9 +205,7 @@ public class ListingCaseService : IListingCaseService
         listingCase.PropertyType = request.PropertyType;
         listingCase.SaleCategory = request.SaleCategory;
 
-        await _listingCaseRepository.UpdateAsync(
-            listingCase,
-            cancellationToken);
+        await _listingCaseRepository.UpdateAsync(listingCase, cancellationToken);
 
         await _caseHistoryService.RecordAsync(
             new CaseHistoryEvent
@@ -242,5 +240,47 @@ public class ListingCaseService : IListingCaseService
             OldValue = oldText,
             NewValue = newText
         });
+    }
+
+    public async Task DeleteAsync(string currentUserId, int listingCaseId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            throw new ValidationException(
+                "Authenticated user is required.");
+        }
+
+        var toBeDeleted = await _listingCaseRepository.GetByIdAsync(listingCaseId, cancellationToken);
+        if (toBeDeleted is null)
+        {
+            throw new KeyNotFoundException($"ListingCase with id '{listingCaseId}' was not found.");
+        }
+
+        if (toBeDeleted.UserId != currentUserId)
+        {
+            throw new UnauthorizedAccessException(
+                "You do not have permission to delete this listing.");
+        }
+
+        // delete in db
+        var changes = new List<CaseHistoryChange>
+        {
+            new CaseHistoryChange
+            {
+                Field = "Title",
+                OldValue = toBeDeleted.Title,
+                NewValue = null
+            }
+        };
+        await _listingCaseRepository.DeleteAsync(toBeDeleted, cancellationToken);
+        await _caseHistoryService.RecordAsync(
+            new CaseHistoryEvent
+            {
+                ListingCaseId = toBeDeleted.Id,
+                AdminUserId = currentUserId,
+                Action = "Deteled",
+                Changes = changes
+            },
+            cancellationToken);
     }
 }
