@@ -272,6 +272,135 @@ public class ListingCaseServiceTests
             service.GetDetailAsync(999, "company-1"));
     }
 
+    [Theory]
+    [InlineData(ListingCaseStatus.Created, ListingCaseStatus.Pending)]
+    [InlineData(ListingCaseStatus.Pending, ListingCaseStatus.InReview)]
+    [InlineData(ListingCaseStatus.InReview, ListingCaseStatus.Delivered)]
+    public async Task ChangeStatusAsync_ValidTransition_UpdatesAndAudits(
+        ListingCaseStatus currentStatus,
+        ListingCaseStatus newStatus)
+    {
+        var listingCase = new ListingCase
+        {
+            Id = 20,
+            UserId = "company-1",
+            ListCaseStatus = currentStatus
+        };
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = listingCase
+        };
+        var history = new FakeCaseHistoryService();
+        var service = CreateService(repository, history);
+
+        var result = await service.ChangeStatusAsync(
+            20,
+            newStatus,
+            "company-1",
+            "Photography Company");
+
+        Assert.Equal(20, result.ListingCaseId);
+        Assert.Equal(currentStatus, result.PreviousStatus);
+        Assert.Equal(newStatus, result.Status);
+        Assert.Equal(newStatus, listingCase.ListCaseStatus);
+        Assert.Same(listingCase, repository.UpdatedListingCase);
+
+        Assert.NotNull(history.RecordedEvent);
+        Assert.Equal("StatusChanged", history.RecordedEvent!.Action);
+        Assert.Equal("company-1", history.RecordedEvent.OperatorUserId);
+        Assert.Equal("Photography Company", history.RecordedEvent.OperatorRole);
+        var change = Assert.Single(history.RecordedEvent.Changes);
+        Assert.Equal("ListCaseStatus", change.Field);
+        Assert.Equal(currentStatus.ToString(), change.OldValue);
+        Assert.Equal(newStatus.ToString(), change.NewValue);
+    }
+
+    [Theory]
+    [InlineData(ListingCaseStatus.Created, ListingCaseStatus.Created)]
+    [InlineData(ListingCaseStatus.Created, ListingCaseStatus.InReview)]
+    [InlineData(ListingCaseStatus.Pending, ListingCaseStatus.Created)]
+    [InlineData(ListingCaseStatus.Delivered, ListingCaseStatus.Pending)]
+    public async Task ChangeStatusAsync_InvalidTransition_ThrowsValidationException(
+        ListingCaseStatus currentStatus,
+        ListingCaseStatus newStatus)
+    {
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = new ListingCase
+            {
+                Id = 20,
+                UserId = "company-1",
+                ListCaseStatus = currentStatus
+            }
+        };
+        var history = new FakeCaseHistoryService();
+        var service = CreateService(repository, history);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.ChangeStatusAsync(
+                20,
+                newStatus,
+                "company-1",
+                "Photography Company"));
+
+        Assert.Null(repository.UpdatedListingCase);
+        Assert.Null(history.RecordedEvent);
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_AssignedAgent_CanChangeStatus()
+    {
+        var listingCase = new ListingCase
+        {
+            Id = 21,
+            UserId = "company-1",
+            ListCaseStatus = ListingCaseStatus.Created,
+            AgentListingCases =
+            [
+                new AgentListingCase
+                {
+                    AgentId = "agent-1",
+                    ListingCaseId = 21
+                }
+            ]
+        };
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = listingCase
+        };
+        var service = CreateService(repository);
+
+        var result = await service.ChangeStatusAsync(
+            21,
+            ListingCaseStatus.Pending,
+            "agent-1",
+            "Agent");
+
+        Assert.Equal(ListingCaseStatus.Pending, result.Status);
+    }
+
+    [Fact]
+    public async Task ChangeStatusAsync_UnrelatedUser_ThrowsForbidden()
+    {
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = new ListingCase
+            {
+                Id = 22,
+                UserId = "company-1",
+                ListCaseStatus = ListingCaseStatus.Created
+            }
+        };
+        var service = CreateService(repository);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.ChangeStatusAsync(
+                22,
+                ListingCaseStatus.Pending,
+                "other-user",
+                "Photography Company"));
+    }
+
     private static ListingCase CreateDetailsListingCase()
     {
         return new ListingCase
@@ -355,6 +484,11 @@ public class ListingCaseServiceTests
         }
 
         public Task<ListingCase?> GetDetailsByIdAsync(int id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ListingCaseToReturn);
+        }
+
+        public Task<ListingCase?> GetByIdWithAssignmentsAsync(int id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ListingCaseToReturn);
         }
