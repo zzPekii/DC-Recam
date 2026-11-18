@@ -26,4 +26,6 @@ public interface IListingCaseRepository
     Task DeleteAsync(ListingCase listingCase, CancellationToken cancellationToken = default);
 
     Task<ListingCase?> GetDetailsByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<ListingCase?> GetByIdWithAssignmentsAsync(int id, CancellationToken cancellationToken = default);
 }
