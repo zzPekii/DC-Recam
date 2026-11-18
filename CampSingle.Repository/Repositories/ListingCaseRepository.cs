@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Repository.Interfaces;
@@ -52,5 +54,19 @@ public sealed class ListingCaseRepository : IListingCaseRepository
     {
         _dbContext.ListingCases.Remove(listingCase);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<ListingCase?> GetDetailsByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ListingCases
+        .AsNoTracking()
+        .AsSplitQuery()
+        .Include(x => x.MediaAssets
+            .Where(media => !media.IsDeleted))
+        .Include(x => x.AgentListingCases)
+            .ThenInclude(x => x.Agent)
+        .SingleOrDefaultAsync(
+            x => x.Id == id && !x.IsDeleted,
+            cancellationToken);
     }
 }
