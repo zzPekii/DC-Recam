@@ -25,4 +25,6 @@ public interface IListingCaseService
         CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string currentUserId, int listingCaseId, CancellationToken cancellationToken = default);
+
+    Task<ListingCaseDetailsResponseDto> GetDetailAsync(int id, string currentUserId, CancellationToken cancellationToken = default);
 }

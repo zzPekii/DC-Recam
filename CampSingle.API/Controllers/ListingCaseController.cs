@@ -99,4 +99,23 @@ public class ListingCaseController : ControllerBase
         await _listingCaseService.DeleteAsync(adminUserId, id, cancellationToken);
         return Ok(new {Message = "Listing case deleted successfully."});
     }
+
+    [HttpGet("{id:int}")]
+    [Authorize(Roles = "Photography Company,Agent")]
+    public async Task<IActionResult> GetDetails(int id, CancellationToken cancellationToken)
+    {
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            return Unauthorized(new
+            {
+                Message = "User identity is missing."
+            });
+        }
+
+        var response = await _listingCaseService.GetDetailAsync(id, currentUserId, cancellationToken);
+
+        return Ok(response);
+    }
 }
