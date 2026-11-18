@@ -291,7 +291,7 @@ public class ListingCaseService : IListingCaseService
             throw new ValidationException("Authenticated user is required.");
         }
 
-        var listingCase = await _listingCaseRepository.GetByIdAsync(id, cancellationToken);
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id, cancellationToken);
 
         if (listingCase is null)
         {

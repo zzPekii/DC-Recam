@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using CampSingle.DataAccess.Data;
+using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
 using CampSingle.Service.DTOs.ListingCases;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,11 +89,121 @@ public class ListingCaseApiIntegrationTests
         Assert.Equal("delete-owner", deleteEvent.AdminUserId);
     }
 
-    private HttpClient CreateAuthenticatedClient(string userId)
+    [Fact]
+    public async Task GetListingCaseDetails_Owner_ReturnsDetails()
+    {
+        using var ownerClient = CreateAuthenticatedClient("details-owner");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        var response = await ownerClient.GetAsync(
+            $"/api/listingcases/{created!.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<ListingCaseDetailsResponseDto>();
+
+        Assert.NotNull(result);
+        Assert.Equal(created.Id, result!.Id);
+        Assert.Equal("Integration Test House", result.Title);
+        Assert.Equal("1 Test Street", result.Address.Street);
+        Assert.Equal(PropertyType.House, result.PropertyAttributes.PropertyType);
+        Assert.Equal(ListingCaseStatus.Created, result.Status);
+    }
+
+    [Fact]
+    public async Task GetListingCaseDetails_UnrelatedCompany_ReturnsForbidden()
+    {
+        using var ownerClient = CreateAuthenticatedClient("details-owner-2");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        using var otherClient = CreateAuthenticatedClient("details-other-company");
+        var response = await otherClient.GetAsync(
+            $"/api/listingcases/{created!.Id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetListingCaseDetails_AssignedAgent_ReturnsDetails()
+    {
+        using var ownerClient = CreateAuthenticatedClient("details-agent-owner");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            db.Agents.Add(new Agent
+            {
+                Id = "details-agent",
+                AgentFirstName = "Alex",
+                AgentLastName = "Lee"
+            });
+
+            db.AgentListingCases.Add(new AgentListingCase
+            {
+                AgentId = "details-agent",
+                ListingCaseId = created!.Id
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        using var agentClient = CreateAuthenticatedClient(
+            "details-agent", "Agent");
+        var response = await agentClient.GetAsync(
+            $"/api/listingcases/{created!.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<ListingCaseDetailsResponseDto>();
+
+        Assert.NotNull(result);
+        Assert.Contains(result!.Agents, agent => agent.Id == "details-agent");
+    }
+
+    [Fact]
+    public async Task GetListingCaseDetails_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/listingcases/999999");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private HttpClient CreateAuthenticatedClient(
+        string userId,
+        string role = "Photography Company")
     {
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Auth", "true");
         client.DefaultRequestHeaders.Add("X-Test-User", userId);
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
         return client;
     }
 

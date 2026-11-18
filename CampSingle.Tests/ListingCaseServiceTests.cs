@@ -213,6 +213,106 @@ public class ListingCaseServiceTests
                 "admin-1"));
     }
 
+    [Fact]
+    public async Task GetDetailAsync_Owner_ReturnsListingDetails()
+    {
+        var listingCase = CreateDetailsListingCase();
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = listingCase
+        };
+        var service = CreateService(repository);
+
+        var result = await service.GetDetailAsync(10, "company-1");
+
+        Assert.Equal(10, result.Id);
+        Assert.Equal("Sydney House", result.Title);
+        Assert.Equal("1 Test Street", result.Address.Street);
+        Assert.Equal(PropertyType.House, result.PropertyAttributes.PropertyType);
+        Assert.Equal(ListingCaseStatus.Created, result.Status);
+        Assert.Single(result.Media);
+        Assert.Single(result.Agents);
+        Assert.Equal("agent-1", result.Agents[0].Id);
+    }
+
+    [Fact]
+    public async Task GetDetailAsync_AssignedAgent_ReturnsListingDetails()
+    {
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = CreateDetailsListingCase()
+        };
+        var service = CreateService(repository);
+
+        var result = await service.GetDetailAsync(10, "agent-1");
+
+        Assert.Equal(10, result.Id);
+        Assert.Equal("Sydney House", result.Title);
+    }
+
+    [Fact]
+    public async Task GetDetailAsync_UnrelatedUser_ThrowsForbidden()
+    {
+        var repository = new FakeListingCaseRepository
+        {
+            ListingCaseToReturn = CreateDetailsListingCase()
+        };
+        var service = CreateService(repository);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.GetDetailAsync(10, "other-user"));
+    }
+
+    [Fact]
+    public async Task GetDetailAsync_MissingListing_ThrowsNotFound()
+    {
+        var service = CreateService(new FakeListingCaseRepository());
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.GetDetailAsync(999, "company-1"));
+    }
+
+    private static ListingCase CreateDetailsListingCase()
+    {
+        return new ListingCase
+        {
+            Id = 10,
+            Title = "Sydney House",
+            Street = "1 Test Street",
+            City = "Sydney",
+            State = "NSW",
+            Postcode = "2000",
+            PropertyType = PropertyType.House,
+            SaleCategory = SaleCategory.ForSale,
+            ListCaseStatus = ListingCaseStatus.Created,
+            UserId = "company-1",
+            MediaAssets =
+            [
+                new MediaAsset
+                {
+                    Id = 20,
+                    MediaUrl = "https://example.com/front.jpg",
+                    MediaType = MediaType.Unspecified,
+                    IsHero = true
+                }
+            ],
+            AgentListingCases =
+            [
+                new AgentListingCase
+                {
+                    AgentId = "agent-1",
+                    ListingCaseId = 10,
+                    Agent = new Agent
+                    {
+                        Id = "agent-1",
+                        AgentFirstName = "Alex",
+                        AgentLastName = "Lee"
+                    }
+                }
+            ]
+        };
+    }
+
     private static ListingCaseService CreateService(
         FakeListingCaseRepository repository,
         FakeCaseHistoryService? history = null)
@@ -250,6 +350,11 @@ public class ListingCaseServiceTests
         }
 
         public Task<ListingCase?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ListingCaseToReturn);
+        }
+
+        public Task<ListingCase?> GetDetailsByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ListingCaseToReturn);
         }
