@@ -283,4 +283,84 @@ public class ListingCaseService : IListingCaseService
             },
             cancellationToken);
     }
+
+    public async Task<ListingCaseDetailsResponseDto> GetDetailById(int id, string currentUserId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(currentUserId))
+        {
+            throw new ValidationException("Authenticated user is required.");
+        }
+
+        var listingCase = await _listingCaseRepository.GetByIdAsync(id, cancellationToken);
+
+        if (listingCase is null)
+        {
+            throw new KeyNotFoundException($"ListingCase with id '{id}' was not found");
+        }
+
+        var isPhotographyCompanyOwner = listingCase.UserId == currentUserId;
+
+        var isAssignedAgent = listingCase.AgentListingCases.Any(relation => relation.AgentId == currentUserId);
+
+        if (!isPhotographyCompanyOwner && !isAssignedAgent)
+        {
+            throw new UnauthorizedAccessException("You do not have permission to view this listing.");
+        }
+
+        return new ListingCaseDetailsResponseDto
+        {
+            Id = listingCase.Id,
+            Title = listingCase.Title,
+            Description = listingCase.Description,
+            CreatedAt = listingCase.CreatedAt,
+            Status = listingCase.ListCaseStatus,
+
+            Address = new ListingCaseAddressDto
+            {
+                Street = listingCase.Street,
+                City = listingCase.City,
+                State = listingCase.State,
+                Postcode = listingCase.Postcode,
+                Longitude = listingCase.Longitude,
+                Latitude = listingCase.Latitude
+            },
+
+            PropertyAttributes = new ListingCasePropertyAttributesDto
+            {
+                PropertyType = listingCase.PropertyType,
+                SaleCategory = listingCase.SaleCategory,
+                Price = listingCase.Price,
+                Bedrooms = listingCase.Bedrooms,
+                Bathrooms = listingCase.Bathrooms,
+                Garages = listingCase.Garages,
+                FloorArea = listingCase.FloorArea
+            },
+
+            Media = listingCase.MediaAssets
+                .OrderByDescending(media => media.IsHero)
+                .ThenByDescending(media => media.UploadedAt)
+                .Select(media => new ListingCaseMediaDto
+                {
+                    Id = media.Id,
+                    MediaType = media.MediaType,
+                    MediaUrl = media.MediaUrl,
+                    UploadedAt = media.UploadedAt,
+                    IsSelect = media.IsSelect,
+                    IsHero = media.IsHero
+                })
+                .ToList(),
+
+            Agents = listingCase.AgentListingCases
+                .Where(relation => relation.Agent != null)
+                .Select(relation => new ListingCaseAgentDto
+                {
+                    Id = relation.Agent.Id,
+                    FirstName = relation.Agent.AgentFirstName,
+                    LastName = relation.Agent.AgentLastName,
+                    AvatarUrl = relation.Agent.AvatarUrl,
+                    CompanyName = relation.Agent.CompanyName
+                })
+                .ToList()
+        };
+    }
 }
