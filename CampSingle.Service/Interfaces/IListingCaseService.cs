@@ -1,4 +1,5 @@
 using CampSingle.Service.DTOs.ListingCases;
+using CampSingle.Models.Enums;
 
 namespace CampSingle.Service.Interfaces;
 
@@ -27,4 +28,11 @@ public interface IListingCaseService
     Task DeleteAsync(string currentUserId, int listingCaseId, CancellationToken cancellationToken = default);
 
     Task<ListingCaseDetailsResponseDto> GetDetailAsync(int id, string currentUserId, CancellationToken cancellationToken = default);
+
+    Task<ChangeListingCaseStatusResponseDto> ChangeStatusAsync(
+    int listingCaseId,
+    ListingCaseStatus newStatus,
+    string operatorUserId,
+    string operatorRole,
+    CancellationToken cancellationToken = default);
 }

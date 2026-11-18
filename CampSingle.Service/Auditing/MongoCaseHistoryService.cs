@@ -16,8 +16,7 @@ public sealed class MongoCaseHistoryService : ICaseHistoryService
         var client = new MongoClient(connectionString);
         var database = client.GetDatabase(databaseName);
 
-        _collection = database.GetCollection<CaseHistoryDocument>(
-            collectionName);
+        _collection = database.GetCollection<CaseHistoryDocument>(collectionName);
     }
 
     public Task RecordAsync(
@@ -38,7 +37,9 @@ public sealed class MongoCaseHistoryService : ICaseHistoryService
                     OldValue = change.OldValue,
                     NewValue = change.NewValue
                 })
-                .ToList()
+                .ToList(),
+                OperatorUserId = historyEvent.OperatorUserId,
+                OperatorRole = historyEvent.OperatorRole
         };
 
         return _collection.InsertOneAsync(
@@ -66,6 +67,12 @@ public sealed class MongoCaseHistoryService : ICaseHistoryService
 
         [BsonElement("changes")]
         public List<CaseHistoryChangeDocument> Changes { get; set; } = [];
+
+        [BsonElement("operatorUserId")]
+        public string OperatorUserId { get; set; } = string.Empty;
+
+        [BsonElement("operatorRole")]
+        public string OperatorRole { get; set; } = string.Empty;
     }
 
     private sealed class CaseHistoryChangeDocument
