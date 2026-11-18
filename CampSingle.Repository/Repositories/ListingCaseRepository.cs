@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography.X509Certificates;
 using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Repository.Interfaces;
@@ -68,5 +69,12 @@ public sealed class ListingCaseRepository : IListingCaseRepository
         .SingleOrDefaultAsync(
             x => x.Id == id && !x.IsDeleted,
             cancellationToken);
+    }
+
+    public async Task<ListingCase?> GetByIdWithAssignmentsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.ListingCases
+            .Include(x => x.AgentListingCases)
+            .SingleOrDefaultAsync(x => x.Id == id && !x.IsDeleted, cancellationToken);
     }
 }

@@ -118,4 +118,40 @@ public class ListingCaseController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "Photography Company,Agent")]
+    public async Task<IActionResult> ChangeStatus(int id, ChangeListingCaseStatusRequestDto request, CancellationToken cancellationToken)
+    {
+        var operatorUserId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        var operatorRole = User.FindFirstValue(
+            ClaimTypes.Role);
+
+        if (string.IsNullOrWhiteSpace(operatorUserId))
+        {
+            return Unauthorized(new
+            {
+                Message = "User identity is missing."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(operatorRole))
+        {
+            return Unauthorized(new
+            {
+                Message = "User role is missing."
+            });
+        }
+
+        var response = await _listingCaseService.ChangeStatusAsync(
+            id,
+            request.Status,
+            operatorUserId,
+            operatorRole,
+            cancellationToken);
+
+        return Ok(response);
+    }
 }

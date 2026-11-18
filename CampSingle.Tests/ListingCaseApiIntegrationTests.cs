@@ -196,6 +196,137 @@ public class ListingCaseApiIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task ChangeListingCaseStatus_ValidTransition_ReturnsOkAndRecordsAudit()
+    {
+        using var ownerClient = CreateAuthenticatedClient("status-owner");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        var response = await PatchStatusAsync(
+            ownerClient,
+            created!.Id,
+            ListingCaseStatus.Pending);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<ChangeListingCaseStatusResponseDto>();
+
+        Assert.NotNull(result);
+        Assert.Equal(created.Id, result!.ListingCaseId);
+        Assert.Equal(ListingCaseStatus.Created, result.PreviousStatus);
+        Assert.Equal(ListingCaseStatus.Pending, result.Status);
+        Assert.Equal("status-owner", result.OperatorUserId);
+        Assert.Equal("Photography Company", result.OperatorRole);
+
+        var history = _factory.Services
+            .GetRequiredService<CampSingle.Service.Auditing.ICaseHistoryService>()
+            as RecordingCaseHistoryService;
+        Assert.NotNull(history);
+        var statusEvent = Assert.Single(history!.Events, e =>
+            e.ListingCaseId == created.Id &&
+            e.Action == "StatusChanged");
+        Assert.Equal("status-owner", statusEvent.OperatorUserId);
+        Assert.Equal("Photography Company", statusEvent.OperatorRole);
+        Assert.Contains(statusEvent.Changes, change =>
+            change.OldValue == "Created" &&
+            change.NewValue == "Pending");
+    }
+
+    [Fact]
+    public async Task ChangeListingCaseStatus_SkipsWorkflowStep_ReturnsBadRequest()
+    {
+        using var ownerClient = CreateAuthenticatedClient("status-invalid");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        var response = await PatchStatusAsync(
+            ownerClient,
+            created!.Id,
+            ListingCaseStatus.InReview);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeListingCaseStatus_UnrelatedCompany_ReturnsForbidden()
+    {
+        using var ownerClient = CreateAuthenticatedClient("status-owner-2");
+
+        var createResponse = await ownerClient.PostAsJsonAsync(
+            "/api/listingcases", CreateRequest());
+        var created = await createResponse.Content
+            .ReadFromJsonAsync<ListingCaseResponseDto>();
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Assert.NotNull(created);
+
+        using var otherClient = CreateAuthenticatedClient("status-other");
+        var response = await PatchStatusAsync(
+            otherClient,
+            created!.Id,
+            ListingCaseStatus.Pending);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeListingCaseStatus_MissingListing_ReturnsNotFound()
+    {
+        using var ownerClient = CreateAuthenticatedClient("status-missing");
+
+        var response = await PatchStatusAsync(
+            ownerClient,
+            999999,
+            ListingCaseStatus.Pending);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangeListingCaseStatus_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await PatchStatusAsync(
+            client,
+            999999,
+            ListingCaseStatus.Pending);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> PatchStatusAsync(
+        HttpClient client,
+        int listingCaseId,
+        ListingCaseStatus status)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Patch,
+            $"/api/listingcases/{listingCaseId}/status")
+        {
+            Content = JsonContent.Create(new
+            {
+                status
+            })
+        };
+
+        return await client.SendAsync(request);
+    }
+
     private HttpClient CreateAuthenticatedClient(
         string userId,
         string role = "Photography Company")

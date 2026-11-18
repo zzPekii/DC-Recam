@@ -13,4 +13,8 @@ public sealed class CaseHistoryEvent
     public DateTime OccurredAtUtc { get; init; } = DateTime.UtcNow;
 
     public IReadOnlyList<CaseHistoryChange> Changes { get; init; } = [];
+
+    public string OperatorUserId { get; init; } = string.Empty;
+
+    public string OperatorRole { get; init; } = string.Empty;
 }

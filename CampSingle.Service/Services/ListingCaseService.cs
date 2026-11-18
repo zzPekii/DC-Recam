@@ -363,4 +363,102 @@ public class ListingCaseService : IListingCaseService
                 .ToList()
         };
     }
+
+    public async Task<ChangeListingCaseStatusResponseDto> ChangeStatusAsync(
+        int listingCaseId,
+        ListingCaseStatus newStatus,
+        string operatorUserId,
+        string operatorRole,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(operatorUserId))
+        {
+            throw new ValidationException("Authenticated user is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(operatorRole))
+        {
+            throw new ValidationException("Operator role is required.");
+        }
+
+        if (newStatus == ListingCaseStatus.Unspecified)
+        {
+            throw new ValidationException("A valid listing case status is required.");
+        }
+
+        var listingCase = await _listingCaseRepository.GetByIdWithAssignmentsAsync(listingCaseId, cancellationToken);
+
+        if (listingCase is null)
+        {
+            throw new KeyNotFoundException($"ListingCase with id '{listingCaseId}' was not found.");
+        }
+
+        var isCompanyOwner = listingCase.UserId == operatorUserId;
+
+        var isAssignedAgent = listingCase.AgentListingCases.Any(relation => relation.AgentId == operatorUserId);
+
+        if (!isCompanyOwner && !isAssignedAgent)
+        {
+            throw new UnauthorizedAccessException("You do not have permission to change this listing status.");
+        }
+
+        if (!CanTransition(listingCase.ListCaseStatus, newStatus))
+        {
+            throw new ValidationException($"Invalid status transition from " + $"'{listingCase.ListCaseStatus}' to '{newStatus}'.");
+        }
+
+        var previousStatus = listingCase.ListCaseStatus;
+        var changedAtUtc = DateTime.UtcNow;
+
+        listingCase.ListCaseStatus = newStatus;
+
+        await _listingCaseRepository.UpdateAsync(listingCase, cancellationToken);
+
+        await _caseHistoryService.RecordAsync(
+            new CaseHistoryEvent
+            {
+                ListingCaseId = listingCase.Id,
+                AdminUserId = operatorUserId,
+                OperatorUserId = operatorUserId,
+                OperatorRole = operatorRole,
+                Action = "StatusChanged",
+                OccurredAtUtc = changedAtUtc,
+                Changes =
+                [
+                    new CaseHistoryChange
+                    {
+                        Field = "ListCaseStatus",
+                        OldValue = previousStatus.ToString(),
+                        NewValue = newStatus.ToString()
+                    }
+                ]
+            },
+            cancellationToken);
+
+        return new ChangeListingCaseStatusResponseDto
+        {
+            ListingCaseId = listingCase.Id,
+            PreviousStatus = previousStatus,
+            Status = newStatus,
+            OperatorUserId = operatorUserId,
+            OperatorRole = operatorRole,
+            ChangedAtUtc = changedAtUtc
+        };
+    }
+
+    private static bool CanTransition(ListingCaseStatus currentStatus, ListingCaseStatus newStatus)
+    {
+        return currentStatus switch
+        {
+            ListingCaseStatus.Created => newStatus == ListingCaseStatus.Pending,
+
+            ListingCaseStatus.Pending => newStatus == ListingCaseStatus.InReview,
+
+            ListingCaseStatus.InReview => newStatus == ListingCaseStatus.Delivered,
+
+            ListingCaseStatus.Delivered => false,
+
+            _ => false
+        };
+    }
 }
