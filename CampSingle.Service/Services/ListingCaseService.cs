@@ -284,7 +284,7 @@ public class ListingCaseService : IListingCaseService
             cancellationToken);
     }
 
-    public async Task<ListingCaseDetailsResponseDto> GetDetailById(int id, string currentUserId, CancellationToken cancellationToken = default)
+    public async Task<ListingCaseDetailsResponseDto> GetDetailAsync(int id, string currentUserId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(currentUserId))
         {
