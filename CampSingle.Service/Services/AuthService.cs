@@ -242,4 +242,59 @@ public class AuthService : IAuthService
             TotalPages = (int)Math.Ceiling((double)totalCount / query.PageSize)
         };
     }
+
+    public async Task<CurrentUserResponseDto?> GetCurrentUserAsync(string userId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var user = await _userManager.Users
+            .AsNoTracking()
+            .Where(user =>
+                user.Id == userId &&
+                !user.IsDeleted)
+            .Select(user => new
+            {
+                user.Id,
+                user.UserName,
+                user.Email,
+                user.CreatedAt
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        // 1. photography company create listing case
+        // 2. agent listing case distribute to agent's listing case
+        var listingCaseIds = await _dbContext.ListingCases
+            .AsNoTracking()
+            .Where(listingCase =>
+                !listingCase.IsDeleted &&
+                (
+                    listingCase.UserId == userId ||
+                    listingCase.AgentListingCases.Any(
+                        relation => relation.AgentId == userId)
+                ))
+            .OrderBy(listingCase => listingCase.Id)
+            .Select(listingCase => listingCase.Id)
+            .ToListAsync(cancellationToken);
+
+        return new CurrentUserResponseDto
+        {
+            Id = user.Id,
+            UserName = user.UserName,
+            Email = user.Email,
+            CreatedAt = user.CreatedAt,
+            Roles = roles
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            ListingCaseIds = listingCaseIds
+        };
+    }
 }

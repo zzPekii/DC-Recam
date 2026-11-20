@@ -12,4 +12,9 @@ public interface IAuthService
     Task<LoginResponseDto?> LoginAsync(LoginRequestDto request);
 
     Task<PaginatedResponseDto<UserResponseDto>> GetUsersAsync(GetUsersQueryDto query, CancellationToken cancellationToken = default);
+
+    Task<CurrentUserResponseDto?> GetCurrentUserAsync(
+        string userId, 
+        IReadOnlyCollection<string> roles, 
+        CancellationToken cancellationToken = default);
 }
