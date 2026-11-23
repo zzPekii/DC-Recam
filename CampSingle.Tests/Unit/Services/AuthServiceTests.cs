@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Moq;
 
-namespace CampSingle.Tests;
+namespace CampSingle.Tests.Unit.Services;
 
 public class AuthServiceTests
 {

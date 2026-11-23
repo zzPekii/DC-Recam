@@ -4,7 +4,7 @@ using CampSingle.Service.Services;
 using Moq;
 using Xunit;
 
-namespace CampSingle.Tests.Services;
+namespace CampSingle.Tests.Unit.Services;
 
 public sealed class ListingMediaServiceTests
 {
