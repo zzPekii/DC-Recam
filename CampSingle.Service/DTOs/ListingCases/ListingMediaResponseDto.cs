@@ -1,4 +1,3 @@
-
 namespace CampSingle.Service.DTOs.ListingCases;
 
 public sealed class ListingMediaResponseDto
