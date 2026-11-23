@@ -1,0 +1,67 @@
+using System.Security.Claims;
+using CampSingle.Service.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CampSingle.API.Controllers;
+
+[ApiController]
+[Route("api/listingcases/{id:int}/media")]
+[Authorize(Roles = "Photography Company,Agent")]
+public sealed class ListingMediaController : ControllerBase
+{
+    private readonly IListingMediaService _service;
+
+    public ListingMediaController(IListingMediaService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Get(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        if (id <= 0)
+        {
+            return BadRequest(new
+            {
+                Message = "Invalid listing case ID."
+            });
+        }
+
+        var userId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized(new
+            {
+                Message = "User identity is missing."
+            });
+        }
+
+        try
+        {
+            var response = await _service.GetByListingCaseIdAsync(
+                id,
+                userId,
+                User.IsInRole("Photography Company"),
+                cancellationToken);
+
+            if (response is null)
+            {
+                return NotFound(new
+                {
+                    Message = "Listing case not found."
+                });
+            }
+
+            return Ok(response);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+}
