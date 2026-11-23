@@ -4,9 +4,10 @@ using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
 using CampSingle.Service.DTOs.ListingCases;
+using CampSingle.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CampSingle.Tests;
+namespace CampSingle.Tests.Integration.Api;
 
 public class ListingCaseApiIntegrationTests
     : IClassFixture<CustomWebApplicationFactory>

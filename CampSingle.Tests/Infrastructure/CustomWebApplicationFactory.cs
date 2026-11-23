@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using CampSingle.Service.Auditing;
 
-namespace CampSingle.Tests;
+namespace CampSingle.Tests.Infrastructure;
 
 public sealed class CustomWebApplicationFactory
     : WebApplicationFactory<Program>

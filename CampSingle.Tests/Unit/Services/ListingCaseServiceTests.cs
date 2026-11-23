@@ -6,7 +6,7 @@ using CampSingle.Service.Auditing;
 using CampSingle.Service.DTOs.ListingCases;
 using CampSingle.Service.Services;
 
-namespace CampSingle.Tests;
+namespace CampSingle.Tests.Unit.Services;
 
 public class ListingCaseServiceTests
 {

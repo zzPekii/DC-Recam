@@ -3,9 +3,10 @@ using System.Net.Http.Json;
 using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Service.DTOs.Auth;
+using CampSingle.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CampSingle.Tests;
+namespace CampSingle.Tests.Integration.Api;
 
 public sealed class CurrentUserApiIntegrationTests
     : IClassFixture<CustomWebApplicationFactory>
