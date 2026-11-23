@@ -73,6 +73,8 @@ builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
 builder.Services.AddScoped<IListingMediaRepository, ListingMediaRepository>();
 builder.Services.AddScoped<IListingMediaService, ListingMediaService>();
+builder.Services.AddScoped<ICaseContactRepository, CaseContactRepository>();
+builder.Services.AddScoped<ICaseContactService, CaseContactService>();
 
 // ========================================
 // 4. Configure Authentication
