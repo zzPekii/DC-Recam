@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using CampSingle.Models.Entities;
+using CampSingle.Service.Interfaces;
 using CampSingle.Service.Auditing;
 
 namespace CampSingle.Tests.Infrastructure;
@@ -34,6 +36,8 @@ public sealed class CustomWebApplicationFactory
         {
             services.RemoveAll<ICaseHistoryService>();
             services.AddSingleton<ICaseHistoryService, RecordingCaseHistoryService>();
+            services.RemoveAll<IMediaAuditService>();
+            services.AddSingleton<IMediaAuditService, RecordingMediaAuditService>();
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthHandler.TestScheme;
@@ -95,6 +99,19 @@ internal sealed class RecordingCaseHistoryService : ICaseHistoryService
         CancellationToken cancellationToken = default)
     {
         Events.Add(historyEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingMediaAuditService : IMediaAuditService
+{
+    public List<MediaDeletionHistory> Events { get; } = [];
+
+    public Task RecordDeletionAsync(
+        MediaDeletionHistory history,
+        CancellationToken cancellationToken = default)
+    {
+        Events.Add(history);
         return Task.CompletedTask;
     }
 }
