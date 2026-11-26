@@ -84,6 +84,45 @@ public sealed class ListingMediaApiIntegrationTests
     }
 
     [Fact]
+    public async Task GetMedia_ListingsRoute_AssignedAgent_ReturnsMedia()
+    {
+        var ownerId = $"company-{Guid.NewGuid():N}";
+        var agentId = $"agent-{Guid.NewGuid():N}";
+        var listingCaseId = await SeedListingWithMediaAsync(
+            ownerId,
+            agentId: agentId);
+
+        using var client = CreateAuthenticatedClient(agentId, "Agent");
+        var response = await client.GetAsync(
+            $"/api/listings/{listingCaseId}/media");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content
+            .ReadFromJsonAsync<ListingMediaResponseDto>();
+
+        Assert.NotNull(result);
+        Assert.Equal(listingCaseId, result!.ListingCaseId);
+        Assert.Single(result.Groups);
+    }
+
+    [Fact]
+    public async Task GetMedia_RootListingsRoute_AssignedAgent_ReturnsMedia()
+    {
+        var ownerId = $"company-{Guid.NewGuid():N}";
+        var agentId = $"agent-{Guid.NewGuid():N}";
+        var listingCaseId = await SeedListingWithMediaAsync(
+            ownerId,
+            agentId: agentId);
+
+        using var client = CreateAuthenticatedClient(agentId, "Agent");
+        var response = await client.GetAsync(
+            $"/listings/{listingCaseId}/media");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task GetMedia_UnrelatedCompany_ReturnsForbidden()
     {
         var ownerId = $"company-{Guid.NewGuid():N}";
