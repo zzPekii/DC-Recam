@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CampSingle.API.Controllers;
 
 [ApiController]
+[Route("listings/{id:int}/media")]
+[Route("api/listings/{id:int}/media")]
 [Route("api/listingcases/{id:int}/media")]
 [Authorize(Roles = "Photography Company,Agent")]
 public sealed class ListingMediaController : ControllerBase
