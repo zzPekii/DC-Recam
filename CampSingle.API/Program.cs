@@ -71,6 +71,12 @@ builder.Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
+builder.Services.AddScoped<
+    IAgentPhotographyCompanyRepository,
+    AgentPhotographyCompanyRepository>();
+builder.Services.AddScoped<
+    IAgentPhotographyCompanyService,
+    AgentPhotographyCompanyService>();
 builder.Services.AddScoped<IListingMediaRepository, ListingMediaRepository>();
 builder.Services.AddScoped<IListingMediaService, ListingMediaService>();
 builder.Services.AddScoped<ICaseContactRepository, CaseContactRepository>();

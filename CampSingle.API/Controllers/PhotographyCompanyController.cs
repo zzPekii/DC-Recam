@@ -1,0 +1,70 @@
+using System.Security.Claims;
+using CampSingle.Service.DTOs.PhotographyCompanies;
+using CampSingle.Service.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CampSingle.API.Controllers;
+
+[ApiController]
+[Route("api/photographycompanies")]
+[Authorize(Roles = "Photography Company")]
+public sealed class PhotographyCompanyController : ControllerBase
+{
+    private readonly IAgentPhotographyCompanyService _service;
+
+    public PhotographyCompanyController(
+        IAgentPhotographyCompanyService service)
+    {
+        _service = service;
+    }
+
+    [HttpPost("agents")]
+    public async Task<IActionResult> AddAgent(
+        AddAgentToPhotographyCompanyRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var photographyCompanyId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(photographyCompanyId))
+        {
+            return Unauthorized(new
+            {
+                Message = "User identity is missing."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AgentId))
+        {
+            return BadRequest(new
+            {
+                Message = "Agent ID is required."
+            });
+        }
+
+        try
+        {
+            await _service.AddAgentAsync(
+                photographyCompanyId,
+                request.AgentId.Trim(),
+                cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new
+            {
+                Message = exception.Message
+            });
+        }
+        catch (KeyNotFoundException exception)
+        {
+            return NotFound(new
+            {
+                Message = exception.Message
+            });
+        }
+
+        return StatusCode(StatusCodes.Status201Created);
+    }
+}
