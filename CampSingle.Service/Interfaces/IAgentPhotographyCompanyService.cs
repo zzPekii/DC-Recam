@@ -1,9 +1,14 @@
-namespace CampSingle.Service.Interfaces;
-
 using CampSingle.Service.DTOs.PhotographyCompanies;
+
+namespace CampSingle.Service.Interfaces;
 
 public interface IAgentPhotographyCompanyService
 {
+    Task<SearchAgentResponseDto?> SearchAgentByEmailAsync(
+        string photographyCompanyId,
+        string email,
+        CancellationToken cancellationToken = default);
+
     Task<CreateAgentResponseDto> CreateAgentAsync(
         string photographyCompanyId,
         CreateAgentRequestDto request,

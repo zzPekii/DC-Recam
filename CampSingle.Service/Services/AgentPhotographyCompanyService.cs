@@ -36,6 +36,34 @@ public sealed class AgentPhotographyCompanyService
         _auditService = auditService;
     }
 
+    public async Task<SearchAgentResponseDto?> SearchAgentByEmailAsync(
+        string photographyCompanyId,
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await _repository.PhotographyCompanyExistsAsync(
+                photographyCompanyId, cancellationToken))
+        {
+            throw new KeyNotFoundException("Photography company was not found.");
+        }
+
+        var normalizedEmail = email.Trim().ToUpperInvariant();
+        var agent = await _repository.FindAgentByEmailAsync(
+            normalizedEmail,
+            cancellationToken);
+
+        return agent is null
+            ? null
+            : new SearchAgentResponseDto
+            {
+                AgentId = agent.Id,
+                Email = agent.User.Email ?? email.Trim(),
+                FirstName = agent.AgentFirstName,
+                LastName = agent.AgentLastName,
+                CompanyName = agent.CompanyName
+            };
+    }
+
     public async Task<CreateAgentResponseDto> CreateAgentAsync(
         string photographyCompanyId,
         CreateAgentRequestDto request,

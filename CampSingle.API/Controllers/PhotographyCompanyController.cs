@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using CampSingle.Service.DTOs.PhotographyCompanies;
 using CampSingle.Service.Interfaces;
+using CampSingle.Service.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,10 +14,37 @@ public sealed class PhotographyCompanyController : ControllerBase
 {
     private readonly IAgentPhotographyCompanyService _service;
 
-    public PhotographyCompanyController(
-        IAgentPhotographyCompanyService service)
+    public PhotographyCompanyController(IAgentPhotographyCompanyService service)
     {
         _service = service;
+    }
+
+    [HttpGet("agents/search")]
+    public async Task<IActionResult> SearchAgentByEmail(
+        [FromQuery] string? email,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return BadRequest(new { Message = "Email is required." });
+        }
+
+        var photographyCompanyId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(photographyCompanyId))
+        {
+            return Unauthorized(new { Message = "User identity is missing." });
+        }
+
+        var agent = await _service.SearchAgentByEmailAsync(
+            photographyCompanyId,
+            email,
+            cancellationToken);
+
+        return agent is null
+            ? NotFound(new { Message = "Agent not found." })
+            : Ok(agent);
     }
 
     [HttpPost("agents/create")]

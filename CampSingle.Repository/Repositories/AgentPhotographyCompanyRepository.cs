@@ -24,6 +24,18 @@ public sealed class AgentPhotographyCompanyRepository
             .AnyAsync(agent => agent.Id == agentId, cancellationToken);
     }
 
+    public Task<Agent?> FindAgentByEmailAsync(
+        string normalizedEmail,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Agents
+            .AsNoTracking()
+            .Include(agent => agent.User)
+            .SingleOrDefaultAsync(
+                agent => agent.User.NormalizedEmail == normalizedEmail,
+                cancellationToken);
+    }
+
     public Task<bool> PhotographyCompanyExistsAsync(
         string photographyCompanyId,
         CancellationToken cancellationToken = default)
