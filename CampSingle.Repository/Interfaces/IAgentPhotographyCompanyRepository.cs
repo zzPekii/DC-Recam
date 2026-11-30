@@ -8,6 +8,10 @@ public interface IAgentPhotographyCompanyRepository
         string agentId,
         CancellationToken cancellationToken = default);
 
+    Task<Agent?> FindAgentByEmailAsync(
+        string normalizedEmail,
+        CancellationToken cancellationToken = default);
+
     Task<bool> PhotographyCompanyExistsAsync(
         string photographyCompanyId,
         CancellationToken cancellationToken = default);

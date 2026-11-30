@@ -55,6 +55,54 @@ public sealed class AgentPhotographyCompanyApiIntegrationTests
     }
 
     [Fact]
+    public async Task SearchAgentByEmail_ReturnsExactAgentMatch()
+    {
+        var companyId = $"company-{Guid.NewGuid():N}";
+        var email = $"search-{Guid.NewGuid():N}@test.local";
+        var agentId = await SeedAgentAsync(email);
+        await SeedAccountsAsync(companyId, agentId: null);
+
+        using var client = CreateAuthenticatedClient(companyId);
+        var response = await client.GetAsync(
+            $"/api/photographycompanies/agents/search?email={Uri.EscapeDataString(email)}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<SearchAgentResponseDto>();
+        Assert.NotNull(result);
+        Assert.Equal(agentId, result!.AgentId);
+        Assert.Equal(email, result.Email);
+        Assert.Equal("Search", result.FirstName);
+        Assert.Equal("Agent", result.LastName);
+    }
+
+    [Fact]
+    public async Task SearchAgentByEmail_DoesNotPerformFuzzyMatch()
+    {
+        var companyId = $"company-{Guid.NewGuid():N}";
+        var email = $"exact-{Guid.NewGuid():N}@test.local";
+        await SeedAgentAsync(email);
+        await SeedAccountsAsync(companyId, agentId: null);
+
+        using var client = CreateAuthenticatedClient(companyId);
+        var response = await client.GetAsync(
+            $"/api/photographycompanies/agents/search?email={Uri.EscapeDataString("prefix-" + email)}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("Agent not found", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task SearchAgentByEmail_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync(
+            "/api/photographycompanies/agents/search?email=agent%40test.local");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateAgent_SendsInitialPasswordAndReturnsNoPassword()
     {
         var companyId = $"company-{Guid.NewGuid():N}";
@@ -237,5 +285,28 @@ public sealed class AgentPhotographyCompanyApiIntegrationTests
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private async Task<string> SeedAgentAsync(string email)
+    {
+        var agentId = $"agent-{Guid.NewGuid():N}";
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Users.Add(new ApplicationUser
+        {
+            Id = agentId,
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant()
+        });
+        db.Agents.Add(new Agent
+        {
+            Id = agentId,
+            AgentFirstName = "Search",
+            AgentLastName = "Agent"
+        });
+        await db.SaveChangesAsync();
+        return agentId;
     }
 }

@@ -9,7 +9,6 @@ using CampSingle.Service.Auditing;
 using CampSingle.Service.Interfaces;
 using CampSingle.Service.Services;
 using CampSingle.Service.Email;
-using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using CampSingle.Repository.Interfaces;
