@@ -38,6 +38,10 @@ public sealed class CustomWebApplicationFactory
             services.AddSingleton<ICaseHistoryService, RecordingCaseHistoryService>();
             services.RemoveAll<IMediaAuditService>();
             services.AddSingleton<IMediaAuditService, RecordingMediaAuditService>();
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender, RecordingEmailSender>();
+            services.RemoveAll<IRegistrationAuditService>();
+            services.AddSingleton<IRegistrationAuditService, RecordingRegistrationAuditService>();
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthHandler.TestScheme;
@@ -112,6 +116,40 @@ internal sealed class RecordingMediaAuditService : IMediaAuditService
         CancellationToken cancellationToken = default)
     {
         Events.Add(history);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingEmailSender : IEmailSender
+{
+    public List<(string Email, string FirstName, string Password)> Messages { get; } = [];
+    public bool ShouldFail { get; set; }
+
+    public Task SendAgentWelcomeEmailAsync(
+        string recipientEmail,
+        string firstName,
+        string initialPassword,
+        CancellationToken cancellationToken = default)
+    {
+        if (ShouldFail)
+        {
+            throw new InvalidOperationException("Email delivery failed.");
+        }
+
+        Messages.Add((recipientEmail, firstName, initialPassword));
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingRegistrationAuditService : IRegistrationAuditService
+{
+    public List<RegistrationAuditEvent> Events { get; } = [];
+
+    public Task RecordRegistrationAsync(
+        RegistrationAuditEvent auditEvent,
+        CancellationToken cancellationToken = default)
+    {
+        Events.Add(auditEvent);
         return Task.CompletedTask;
     }
 }

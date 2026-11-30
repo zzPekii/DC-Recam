@@ -8,6 +8,8 @@ using CampSingle.Models.Entities;
 using CampSingle.Service.Auditing;
 using CampSingle.Service.Interfaces;
 using CampSingle.Service.Services;
+using CampSingle.Service.Email;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using CampSingle.Repository.Interfaces;
@@ -69,6 +71,9 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.Configure<SmtpEmailOptions>(
+    builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
 builder.Services.AddScoped<

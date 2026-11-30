@@ -33,6 +33,7 @@ public sealed class MongoRegistrationAuditService : IRegistrationAuditService
             OccurredAtUtc = auditEvent.OccurredAtUtc,
             IpAddress = auditEvent.IpAddress,
             UserAgent = auditEvent.UserAgent
+            ,CreatedByUserId = auditEvent.CreatedByUserId
         };
 
         return _collection.InsertOneAsync(document, cancellationToken: cancellationToken);
@@ -67,5 +68,8 @@ public sealed class MongoRegistrationAuditService : IRegistrationAuditService
 
         [BsonElement("userAgent")]
         public string? UserAgent { get; init; }
+
+        [BsonElement("createdByUserId")]
+        public string? CreatedByUserId { get; init; }
     }
 }
