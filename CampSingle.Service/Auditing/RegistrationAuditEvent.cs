@@ -11,4 +11,5 @@ public sealed class RegistrationAuditEvent
     public DateTime OccurredAtUtc { get; init; } = DateTime.UtcNow;
     public string? IpAddress { get; init; }
     public string? UserAgent { get; init; }
+    public string? CreatedByUserId { get; init; }
 }

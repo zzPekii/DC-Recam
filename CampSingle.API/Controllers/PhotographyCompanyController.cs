@@ -19,6 +19,42 @@ public sealed class PhotographyCompanyController : ControllerBase
         _service = service;
     }
 
+    [HttpPost("agents/create")]
+    public async Task<IActionResult> CreateAgent(
+        CreateAgentRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var photographyCompanyId = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(photographyCompanyId))
+        {
+            return Unauthorized(new { Message = "User identity is missing." });
+        }
+
+        try
+        {
+            var response = await _service.CreateAgentAsync(
+                photographyCompanyId,
+                request,
+                cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, response);
+        }
+        catch (DuplicateAgentEmailException exception)
+        {
+            return Conflict(new { Message = exception.Message });
+        }
+        catch (KeyNotFoundException exception)
+        {
+            return NotFound(new { Message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { Message = exception.Message });
+        }
+    }
+
     [HttpPost("agents")]
     public async Task<IActionResult> AddAgent(
         AddAgentToPhotographyCompanyRequestDto request,
