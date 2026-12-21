@@ -24,4 +24,8 @@ public interface IAgentPhotographyCompanyRepository
     Task AddAsync(
         AgentPhotographyCompany relation,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Agent>> GetAgentsByPhotographyCompanyIdAsync(
+        string photographyCompanyId,
+        CancellationToken cancellationToken = default);
 }
