@@ -131,4 +131,28 @@ public sealed class PhotographyCompanyController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created);
     }
+
+    [HttpGet("agents")]
+    public async Task<IActionResult> GetAgents(CancellationToken cancellationToken)
+    {
+        var photographyCompanyId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(photographyCompanyId))
+        {
+            return Unauthorized(new { Message = "User identity is missing." });
+        }
+
+        try
+        {
+            var agents = await _service.GetAgentsAsync(
+                photographyCompanyId,
+                cancellationToken);
+
+            return Ok(agents);
+        }
+        catch (KeyNotFoundException exception)
+        {
+            return NotFound(new { Message = exception.Message });
+        }
+    }
 }

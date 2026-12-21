@@ -244,12 +244,30 @@ public sealed class AgentPhotographyCompanyService
             },
             cancellationToken);
     }
+
+    public async Task<IReadOnlyList<PhotographyCompanyAgentResponseDto>> GetAgentsAsync(string photographyCompanyId, CancellationToken cancellationToken = default)
+    {
+        if (!await _repository.PhotographyCompanyExistsAsync(photographyCompanyId, cancellationToken))
+        {
+            throw new KeyNotFoundException("Photography company was not found.");
+        }
+
+        var agents = await _repository.GetAgentsByPhotographyCompanyIdAsync(photographyCompanyId, cancellationToken);
+
+        return agents.Select(agent => new PhotographyCompanyAgentResponseDto
+        {
+            AgentId = agent.Id,
+            Email = agent.User.Email ?? string.Empty,
+            FirstName = agent.AgentFirstName,
+            LastName = agent.AgentLastName,
+            CompanyName = agent.CompanyName
+        }).ToList();
+    }
 }
 
 public sealed class DuplicateAgentEmailException : InvalidOperationException
 {
-    public DuplicateAgentEmailException()
-        : base("An account with this email already exists.")
+    public DuplicateAgentEmailException() : base("An account with this email already exists.")
     {
     }
 }

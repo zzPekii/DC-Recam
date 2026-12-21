@@ -65,4 +65,18 @@ public sealed class AgentPhotographyCompanyRepository
         _dbContext.AgentPhotographyCompanies.Add(relation);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Agent>> GetAgentsByPhotographyCompanyIdAsync(string photographyCompanyId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Agents
+        .AsNoTracking()
+        .Include(agent => agent.User)
+        .Where(agent => !agent.User.IsDeleted &&
+            agent.AgentPhotographyCompanies.Any(
+                relation => relation.PhotographyCompanyId == photographyCompanyId))
+        .OrderBy(agent => agent.AgentLastName)
+        .ThenBy(agent => agent.AgentFirstName)
+        .ThenBy(agent => agent.Id)
+        .ToListAsync(cancellationToken);
+    }
 }

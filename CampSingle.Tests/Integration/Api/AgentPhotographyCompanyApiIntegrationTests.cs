@@ -240,6 +240,99 @@ public sealed class AgentPhotographyCompanyApiIntegrationTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task GetAgents_ReturnsOnlyAgentsLinkedToTheCurrentCompany()
+    {
+        var companyId = $"company-{Guid.NewGuid():N}";
+        var otherCompanyId = $"company-{Guid.NewGuid():N}";
+        await SeedAccountsAsync(companyId, null);
+        await SeedAccountsAsync(otherCompanyId, null);
+
+        var ownEmail = $"own-{Guid.NewGuid():N}@test.local";
+        var ownAgentId = await SeedAgentAsync(ownEmail);
+        var otherAgentId = await SeedAgentAsync($"other-{Guid.NewGuid():N}@test.local");
+        var sharedAgentId = await SeedAgentAsync($"shared-{Guid.NewGuid():N}@test.local");
+        var deletedAgentId = await SeedAgentAsync($"deleted-{Guid.NewGuid():N}@test.local");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            db.AgentPhotographyCompanies.AddRange(
+                new AgentPhotographyCompany { PhotographyCompanyId = companyId, AgentId = ownAgentId },
+                new AgentPhotographyCompany { PhotographyCompanyId = companyId, AgentId = sharedAgentId },
+                new AgentPhotographyCompany { PhotographyCompanyId = companyId, AgentId = deletedAgentId },
+                new AgentPhotographyCompany { PhotographyCompanyId = otherCompanyId, AgentId = otherAgentId },
+                new AgentPhotographyCompany { PhotographyCompanyId = otherCompanyId, AgentId = sharedAgentId });
+
+            (await db.Users.FindAsync(deletedAgentId))!.IsDeleted = true;
+            await db.SaveChangesAsync();
+        }
+
+        using var client = CreateAuthenticatedClient(companyId);
+        var response = await client.GetAsync(
+            $"/api/photographycompanies/agents?photographyCompanyId={otherCompanyId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var agents = await response.Content
+            .ReadFromJsonAsync<PhotographyCompanyAgentResponseDto[]>();
+
+        Assert.NotNull(agents);
+        Assert.Equal(2, agents.Length);
+
+        var ownAgent = Assert.Single(agents, agent => agent.AgentId == ownAgentId);
+        Assert.Equal(ownEmail, ownAgent.Email);
+        Assert.Equal("Search", ownAgent.FirstName);
+        Assert.Equal("Agent", ownAgent.LastName);
+        Assert.Contains(agents, agent => agent.AgentId == sharedAgentId);
+    }
+
+    [Fact]
+    public async Task GetAgents_WithNoAssociations_ReturnsEmptyArray()
+    {
+        var companyId = $"company-{Guid.NewGuid():N}";
+        await SeedAccountsAsync(companyId, null);
+        using var client = CreateAuthenticatedClient(companyId);
+
+        var agents = await client.GetFromJsonAsync<PhotographyCompanyAgentResponseDto[]>(
+            "/api/photographycompanies/agents");
+
+        Assert.NotNull(agents);
+        Assert.Empty(agents);
+    }
+
+    [Fact]
+    public async Task GetAgents_AsAgent_ReturnsForbidden()
+    {
+        using var client = CreateAuthenticatedClient(
+            $"agent-{Guid.NewGuid():N}", "Agent");
+
+        var response = await client.GetAsync("/api/photographycompanies/agents");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAgents_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/photographycompanies/agents");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAgents_ForUnknownPhotographyCompany_ReturnsNotFound()
+    {
+        using var client = CreateAuthenticatedClient($"company-{Guid.NewGuid():N}");
+
+        var response = await client.GetAsync("/api/photographycompanies/agents");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private HttpClient CreateAuthenticatedClient(
         string userId,
         string role = "Photography Company")
@@ -309,4 +402,6 @@ public sealed class AgentPhotographyCompanyApiIntegrationTests
         await db.SaveChangesAsync();
         return agentId;
     }
+
+
 }
