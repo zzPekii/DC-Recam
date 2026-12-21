@@ -18,4 +18,8 @@ public interface IAgentPhotographyCompanyService
         string photographyCompanyId,
         string agentId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PhotographyCompanyAgentResponseDto>> GetAgentsAsync(
+        string photographyCompanyId,
+        CancellationToken cancellationToken = default);
 }
