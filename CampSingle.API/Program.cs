@@ -70,6 +70,10 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+builder.Services.AddScoped<IAccountPasswordService, AccountPasswordService>();
+builder.Services.AddSingleton<IPasswordChangeAuditService>(services => new MongoPasswordChangeAuditService(mongoConnectionString, mongoDatabase, services.GetRequiredService<ILogger<MongoPasswordChangeAuditService>>()));
+
 builder.Services.Configure<SmtpEmailOptions>(
     builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();

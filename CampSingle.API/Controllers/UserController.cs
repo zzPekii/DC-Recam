@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CampSingle.Service.DTOs.Auth;
 using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -46,5 +47,33 @@ public sealed class UserController : ControllerBase
         }
 
         return Ok(response);
+    }
+
+    [HttpPut("me/password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto request, [FromServices] IAccountPasswordService passwordService, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized(new { Message = "User identity is missing." });
+        }
+
+        var result = await passwordService.ChangePasswordAsync(userId, request, cancellationToken);
+
+        if (result is null)
+        {
+            return Unauthorized(new { Message = "User account is invalid or deleted." });
+        }
+
+        if (!result.Succeeded)
+        {
+            return BadRequest(new
+            {
+                Errors = result.Errors.Select(error => error.Description).ToList()
+            });
+        }
+
+        return NoContent();
     }
 }
