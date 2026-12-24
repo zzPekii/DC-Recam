@@ -146,6 +146,19 @@ public sealed class CaseContactServiceTests
         Assert.Empty(result!);
     }
 
+    [Fact]
+    public async Task AddAsync_MissingListing_ReturnsNullWithoutSaving()
+    {
+        _listingCaseRepositoryMock.Setup(r => r.GetDetailsByIdAsync(10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ListingCase?)null);
+
+        var result = await _service.AddAsync(10, "agent-1",
+            new() { FirstName = "Alex", LastName = "Lee", Email = "alex@example.com" });
+
+        Assert.Null(result);
+        _caseContactRepositoryMock.VerifyNoOtherCalls();
+    }
+
     private void SetupListing(ListingCase listingCase)
     {
         _listingCaseRepositoryMock
