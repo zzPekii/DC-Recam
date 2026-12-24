@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CampSingle.Service.DTOs.ListingCases;
 using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -54,5 +55,34 @@ public sealed class CaseContactController : ControllerBase
         }
 
         return Ok(response);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "Agent")]
+    public async Task<IActionResult> Add(
+        int listingCaseId,
+        [FromBody] AddCaseContactRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        if (listingCaseId <= 0)
+        {
+            return BadRequest(new { Message = "Invalid listing case ID." });
+        }
+
+        var agentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(agentId))
+        {
+            return Unauthorized(new { Message = "User identity is missing." });
+        }
+
+        var contact = await _caseContactService.AddAsync(
+            listingCaseId, agentId, request, cancellationToken);
+
+        if (contact is null)
+        {
+            return NotFound(new { Message = "Listing case not found." });
+        }
+
+        return StatusCode(StatusCodes.Status201Created, contact);
     }
 }

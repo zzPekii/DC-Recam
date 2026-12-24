@@ -14,6 +14,12 @@ public sealed class CaseContactRepository : ICaseContactRepository
         _dbContext = dbContext;
     }
 
+    public async Task AddAsync(CaseContact contact, CancellationToken cancellationToken = default)
+    {
+        _dbContext.CaseContacts.Add(contact);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<CaseContact>> GetByListingCaseIdAsync(
         int listingCaseId,
         CancellationToken cancellationToken = default)

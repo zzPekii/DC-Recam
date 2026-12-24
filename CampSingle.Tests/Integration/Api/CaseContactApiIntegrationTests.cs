@@ -121,6 +121,66 @@ public sealed class CaseContactApiIntegrationTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("alex@example.com", null)]
+    [InlineData(null, "0400000001")]
+    public async Task AddContact_AssignedAgent_CreatesReadableContact(string? email, string? phone)
+    {
+        var agentId = Guid.NewGuid().ToString();
+        var id = await SeedListingWithContactsAsync(Guid.NewGuid().ToString(), agentId);
+        using var client = CreateAuthenticatedClient(agentId, "Agent");
+        var path = $"/api/listingcases/{id}/contacts";
+        var response = await client.PostAsJsonAsync(path, new
+        {
+            FirstName = " Alex ", LastName = "Lee", Email = email, PhoneNumber = phone
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<CaseContactResponseDto>();
+        Assert.NotNull(created);
+        Assert.True(created.ContactId > 0);
+        var contacts = await client.GetFromJsonAsync<List<CaseContactResponseDto>>(path);
+        var saved = Assert.Single(contacts!, contact => contact.ContactId == created.ContactId);
+        Assert.Equal(id, saved.ListingCaseId);
+        Assert.Equal("Alex", saved.FirstName);
+        Assert.Equal("Lee", saved.LastName);
+        Assert.Equal(email, saved.Email);
+        Assert.Equal(phone, saved.PhoneNumber);
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("Photography Company", HttpStatusCode.Forbidden)]
+    [InlineData("Agent", HttpStatusCode.Forbidden)]
+    public async Task AddContact_WithoutAssignmentOrRole_RejectsWrite(string? role, HttpStatusCode status)
+    {
+        var owner = Guid.NewGuid().ToString();
+        var id = await SeedListingWithContactsAsync(owner);
+        using var client = role is null ? _factory.CreateClient() : CreateAuthenticatedClient(owner, role);
+        var response = await client.PostAsJsonAsync($"/api/listingcases/{id}/contacts",
+            new { FirstName = "Alex", LastName = "Lee", Email = "alex@example.com" });
+
+        Assert.Equal(status, response.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal("John", Assert.Single(db.CaseContacts.Where(c => c.ListingCaseId == id)).FirstName);
+    }
+
+    [Theory]
+    [InlineData("Alex", null)]
+    [InlineData("Alex", "invalid")]
+    [InlineData("", "alex@example.com")]
+    public async Task AddContact_InvalidRequest_ReturnsBadRequest(string firstName, string? email)
+    {
+        var agentId = Guid.NewGuid().ToString();
+        var id = await SeedListingWithContactsAsync(Guid.NewGuid().ToString(), agentId);
+        using var client = CreateAuthenticatedClient(agentId, "Agent");
+        var response = await client.PostAsJsonAsync($"/api/listingcases/{id}/contacts",
+            new { FirstName = firstName, LastName = "Lee", Email = email });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private HttpClient CreateAuthenticatedClient(
         string userId,
         string role = "Photography Company")

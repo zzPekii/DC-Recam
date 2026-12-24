@@ -9,4 +9,10 @@ public interface ICaseContactService
         string userId,
         bool isPhotographyCompany,
         CancellationToken cancellationToken = default);
+
+    Task<CaseContactResponseDto?> AddAsync(
+        int listingCaseId,
+        string agentId,
+        AddCaseContactRequestDto request,
+        CancellationToken cancellationToken = default);
 }
