@@ -1,6 +1,7 @@
 using CampSingle.Repository.Interfaces;
 using CampSingle.Service.DTOs.ListingCases;
 using CampSingle.Service.Interfaces;
+using CampSingle.Models.Entities;
 
 namespace CampSingle.Service.Services;
 
@@ -58,5 +59,51 @@ public sealed class CaseContactService : ICaseContactService
                 PhoneNumber = contact.PhoneNumber
             })
             .ToList();
+    }
+
+    public async Task<CaseContactResponseDto?> AddAsync(
+        int listingCaseId,
+        string agentId,
+        AddCaseContactRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(
+            listingCaseId, cancellationToken);
+
+        if (listingCase is null)
+        {
+            return null;
+        }
+
+        if (!listingCase.AgentListingCases.Any(a => a.AgentId == agentId))
+        {
+            throw new UnauthorizedAccessException(
+                "Only an assigned agent can add contacts to this listing case.");
+        }
+
+        var contact = new CaseContact
+        {
+            ListingCaseId = listingCaseId,
+            FirstName = request.FirstName.Trim(),
+            LastName = request.LastName.Trim(),
+            CompanyName = request.CompanyName?.Trim(),
+            ProfileUrl = request.ProfileUrl?.Trim(),
+            Email = request.Email?.Trim(),
+            PhoneNumber = request.PhoneNumber?.Trim()
+        };
+
+        await _caseContactRepository.AddAsync(contact, cancellationToken);
+
+        return new CaseContactResponseDto
+        {
+            ContactId = contact.ContactId,
+            ListingCaseId = contact.ListingCaseId,
+            FirstName = contact.FirstName,
+            LastName = contact.LastName,
+            CompanyName = contact.CompanyName,
+            ProfileUrl = contact.ProfileUrl,
+            Email = contact.Email,
+            PhoneNumber = contact.PhoneNumber
+        };
     }
 }
