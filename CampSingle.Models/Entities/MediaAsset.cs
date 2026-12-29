@@ -10,6 +10,9 @@ public class MediaAsset
 
     public string MediaUrl { get; set; } = string.Empty;
 
+    [System.ComponentModel.DataAnnotations.MaxLength(512)]
+    public string? BlobName { get; set; }
+
     public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 
     public bool IsSelect { get; set; } = false;
