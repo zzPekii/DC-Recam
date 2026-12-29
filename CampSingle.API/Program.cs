@@ -15,8 +15,11 @@ using CampSingle.Repository.Interfaces;
 using CampSingle.Repository.Repositories;
 using Azure.Identity;
 using Azure.Storage.Blobs;
+using CampSingle.Service.Services.BlobStorage;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton<IBlobStorageService, BlobStorageService>();
 
 builder.Services.AddSingleton(sp =>
 {
