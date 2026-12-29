@@ -26,16 +26,18 @@ public sealed class ListingMediaController : ControllerBase
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [RequestSizeLimit(MediaFileService.MaxFileBytes + 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = MediaFileService.MaxFileBytes)]
-    public async Task<IActionResult> Upload(int id, [FromForm] IFormFile file,
+    public async Task<IActionResult> Upload(int id, [FromForm] IFormFile? file,
         [FromServices] MediaFileService files, CancellationToken cancellationToken)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid listing case ID." });
+        if (file is null || file.Length == 0)
+            return BadRequest(new { Message = "A non-empty file is required." });
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
         try
         {
             await using var input = file.OpenReadStream();
-            var media = await files.UploadAsync(id, userId, input, file.Length, cancellationToken);
+            var media = await files.UploadAsync(id, userId, input, file.Length, file.FileName, cancellationToken);
             return media is null ? NotFound() : Created(media.ContentUrl, media);
         }
         catch (ArgumentException ex) when (ex.GetType() == typeof(ArgumentException))
