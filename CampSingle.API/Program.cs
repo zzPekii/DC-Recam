@@ -113,6 +113,8 @@ builder.Services.AddScoped<ICaseContactRepository, CaseContactRepository>();
 builder.Services.AddScoped<ICaseContactService, CaseContactService>();
 builder.Services.AddScoped<IMediaRepository, MediaRepository>();
 builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddSingleton<MongoDB.Driver.IMongoDatabase>(_ =>
+    new MongoDB.Driver.MongoClient(mongoConnectionString).GetDatabase(mongoDatabase));
 builder.Services.AddScoped<IMediaAuditService, MediaAuditService>();
 
 
