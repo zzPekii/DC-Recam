@@ -13,8 +13,30 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using CampSingle.Repository.Interfaces;
 using CampSingle.Repository.Repositories;
+using Azure.Identity;
+using Azure.Storage.Blobs;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var serviceUri = config["MediaStorage:ServiceUri"]
+        ?? throw new InvalidOperationException("MediaStorage:ServiceUri is missing.");
+
+    return new BlobServiceClient(new Uri(serviceUri), new DefaultAzureCredential());
+});
+
+builder.Services.AddSingleton(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var name = config["MediaStorage:Container"]
+        ?? throw new InvalidOperationException("MediaStorage:Container is missing.");
+
+    return sp.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(name);
+});
+
+builder.Services.AddScoped<MediaFileService>();
 
 // ========================================
 // 1. Configure Controller and OpenAPI
@@ -91,6 +113,8 @@ builder.Services.AddScoped<ICaseContactRepository, CaseContactRepository>();
 builder.Services.AddScoped<ICaseContactService, CaseContactService>();
 builder.Services.AddScoped<IMediaRepository, MediaRepository>();
 builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddSingleton<MongoDB.Driver.IMongoDatabase>(_ =>
+    new MongoDB.Driver.MongoClient(mongoConnectionString).GetDatabase(mongoDatabase));
 builder.Services.AddScoped<IMediaAuditService, MediaAuditService>();
 
 

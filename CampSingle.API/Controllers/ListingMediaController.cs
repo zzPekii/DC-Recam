@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CampSingle.Service.Services;
 using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,30 @@ public sealed class ListingMediaController : ControllerBase
     public ListingMediaController(IListingMediaService service)
     {
         _service = service;
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "Photography Company")]
+    [Consumes("multipart/form-data")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [RequestSizeLimit(MediaFileService.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MediaFileService.MaxFileBytes)]
+    public async Task<IActionResult> Upload(int id, [FromForm] IFormFile file,
+        [FromServices] MediaFileService files, CancellationToken cancellationToken)
+    {
+        if (id <= 0) return BadRequest(new { Message = "Invalid listing case ID." });
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        try
+        {
+            await using var input = file.OpenReadStream();
+            var media = await files.UploadAsync(id, userId, input, file.Length, cancellationToken);
+            return media is null ? NotFound() : Created(media.ContentUrl, media);
+        }
+        catch (ArgumentException ex) when (ex.GetType() == typeof(ArgumentException))
+        {
+            return BadRequest(new { Message = ex.Message });
+        }
     }
 
     [HttpGet]
