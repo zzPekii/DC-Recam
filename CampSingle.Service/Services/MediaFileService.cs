@@ -6,6 +6,8 @@ using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
 using CampSingle.Repository.Interfaces;
+using CampSingle.Service.Interfaces;
+using CampSingle.Service.Services.BlobStorage;
 using Microsoft.EntityFrameworkCore;
 
 namespace CampSingle.Service.Services;
@@ -14,12 +16,12 @@ public sealed record MediaAccessDto(Uri Url, DateTimeOffset ExpiresAt);
 public sealed record UploadedMediaDto(int MediaId, string ContentUrl, MediaAccessDto Access);
 
 public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepository listings,
-    BlobServiceClient storage, BlobContainerClient container)
+    BlobServiceClient storage, BlobContainerClient container, IBlobStorageService blobStorage)
 {
     public const long MaxFileBytes = 100L * 1024 * 1024;
 
     public async Task<UploadedMediaDto?> UploadAsync(int listingId, string userId,
-        Stream input, long length, CancellationToken ct)
+        Stream input, long length, string fileName, CancellationToken ct)
     {
         if (!await listings.ExistsAsync(listingId, ct)) return null;
         if (!await listings.HasAccessAsync(listingId, userId, true, ct))
@@ -27,19 +29,18 @@ public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepos
         if (length <= 0 || length > MaxFileBytes)
             throw new ArgumentException("File must be between 1 byte and 100 MiB.");
 
-        var (type, extension, mime) = await IdentifyAsync(input, ct);
-        var blob = container.GetBlobClient($"listings/{listingId}/{Guid.NewGuid():N}.{extension}");
+        if (!MediaFileTypeCatalog.TryResolve(fileName, out var mediaFile))
+            throw new ArgumentException($"File type '{Path.GetExtension(fileName)}' is not supported.");
+
+        var upload = await blobStorage.UploadAsync(
+            input, fileName, mediaFile!.ContentType, $"listings/{listingId}", ct);
+        var blob = container.GetBlobClient(upload.BlobName);
         var access = await SignAsync(blob, ct);
-        await blob.UploadAsync(input, new BlobUploadOptions
-        {
-            Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
-            HttpHeaders = new BlobHttpHeaders { ContentType = mime }
-        }, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var media = new MediaAsset
         {
-            ListingCaseId = listingId, UserId = userId, MediaType = type, BlobName = blob.Name
+            ListingCaseId = listingId, UserId = userId, MediaType = mediaFile.MediaType, BlobName = upload.BlobName
         };
         db.MediaAssets.Add(media);
         await db.SaveChangesAsync(ct);
@@ -75,19 +76,4 @@ public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepos
         return new MediaAccessDto(uri.ToUri(), expires);
     }
 
-    private static async Task<(MediaType, string, string)> IdentifyAsync(Stream input, CancellationToken ct)
-    {
-        var header = new byte[16];
-        var count = await input.ReadAtLeastAsync(header, header.Length, false, ct);
-        input.Position = 0;
-        if (count >= 3 && header[0] == 255 && header[1] == 216 && header[2] == 255)
-            return (MediaType.Image, "jpg", "image/jpeg");
-        byte[] png = [137, 80, 78, 71, 13, 10, 26, 10];
-        if (count >= 8 && header.AsSpan(0, 8).SequenceEqual(png))
-            return (MediaType.Image, "png", "image/png");
-        if (count >= 12 && header.AsSpan(4, 4).SequenceEqual("ftyp"u8) &&
-            System.Text.Encoding.ASCII.GetString(header, 8, 4) is "isom" or "iso2" or "mp41" or "mp42" or "avc1")
-            return (MediaType.Video, "mp4", "video/mp4");
-        throw new ArgumentException("Supported file formats are JPEG, PNG and MP4.");
-    }
 }
