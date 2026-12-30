@@ -2,6 +2,7 @@ using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
+using Microsoft.AspNetCore.Http;
 using CampSingle.DataAccess.Data;
 using CampSingle.Models.Entities;
 using CampSingle.Models.Enums;
@@ -50,6 +51,105 @@ public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepos
         return new UploadedMediaDto(media.Id, media.MediaUrl, access);
     }
 
+    public async Task<IReadOnlyList<UploadedMediaDto>?> UploadMediaAssetsAsync(
+        int listingId,
+        string userId,
+        IReadOnlyList<IFormFile> files,
+        MediaType type,
+        CancellationToken ct)
+    {
+        if (!Enum.IsDefined(type) || type == MediaType.Unspecified)
+            throw new ArgumentException("A valid media type is required.", nameof(type));
+
+        if (files.Count == 0)
+            throw new ArgumentException("At least one file is required.", nameof(files));
+
+        if (type != MediaType.Picture && files.Count != 1)
+            throw new ArgumentException("Only Picture media type allows multiple files.", nameof(files));
+
+        if (!await listings.ExistsAsync(listingId, ct))
+            return null;
+
+        if (!await listings.HasAccessAsync(listingId, userId, true, ct))
+            throw new UnauthorizedAccessException();
+
+        var uploads = new List<BlobUploadResult>(files.Count);
+
+        try
+        {
+            foreach (var file in files)
+            {
+                if (file.Length <= 0 || file.Length > MaxFileBytes)
+                    throw new ArgumentException("Each file must be between 1 byte and 100 MiB.");
+
+                if (!MediaFileTypeCatalog.TryResolve(file.FileName, out var supportedFile) ||
+                    !IsAllowedForMediaType(type, supportedFile!.MediaType))
+                {
+                    throw new ArgumentException(
+                        $"File '{file.FileName}' is not valid for media type '{type}'.");
+                }
+
+                await using var input = file.OpenReadStream();
+                uploads.Add(await blobStorage.UploadAsync(
+                    input,
+                    file.FileName,
+                    supportedFile.ContentType,
+                    $"listings/{listingId}",
+                    ct));
+            }
+
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+
+            var mediaAssets = uploads.Select(upload => new MediaAsset
+            {
+                ListingCaseId = listingId,
+                UserId = userId,
+                MediaType = type,
+                BlobName = upload.BlobName
+            }).ToList();
+
+            db.MediaAssets.AddRange(mediaAssets);
+            await db.SaveChangesAsync(ct);
+
+            foreach (var media in mediaAssets)
+                media.MediaUrl = $"/api/media/{media.Id}/content";
+
+            await db.SaveChangesAsync(ct);
+
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+
+            var results = new List<UploadedMediaDto>(mediaAssets.Count);
+            foreach (var media in mediaAssets)
+            {
+                results.Add(new UploadedMediaDto(
+                    media.Id,
+                    media.MediaUrl,
+                    await SignAsync(container.GetBlobClient(media.BlobName!), ct)));
+            }
+
+            return results;
+        }
+        catch
+        {
+            foreach (var upload in uploads)
+            {
+                try
+                {
+                    await blobStorage.DeleteAsync(upload.BlobName, ct);
+                }
+                catch
+                {
+                    // Preserve the original upload or database error.
+                }
+            }
+
+            throw;
+        }
+    }
+
     public async Task<MediaAccessDto?> GetAccessAsync(int id, string userId, bool isCompany, CancellationToken ct)
     {
         var media = await db.MediaAssets.AsNoTracking()
@@ -74,6 +174,18 @@ public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepos
         sas.SetPermissions(BlobSasPermissions.Read);
         var uri = new BlobUriBuilder(blob.Uri) { Sas = sas.ToSasQueryParameters(key.Value, storage.AccountName) };
         return new MediaAccessDto(uri.ToUri(), expires);
+    }
+
+    private static bool IsAllowedForMediaType(MediaType requested, MediaType detected)
+    {
+        return requested switch
+        {
+            MediaType.Picture => detected == MediaType.Picture,
+            MediaType.Video => detected == MediaType.Video,
+            MediaType.FloorPlan => detected is MediaType.Picture or MediaType.FloorPlan,
+            MediaType.VRTour => detected is MediaType.Video or MediaType.VRTour,
+            _ => false
+        };
     }
 
 }
