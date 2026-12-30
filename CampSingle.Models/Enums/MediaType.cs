@@ -3,8 +3,11 @@ namespace CampSingle.Models.Enums;
 public enum MediaType
 {
     Unspecified = 0,
-    Image = 1,
+    Picture = 1,
+    Image = Picture,
     Video = 2,
-    VirtualReality = 3,
-    Document = 4
+    FloorPlan = 3,
+    Document = FloorPlan,
+    VRTour = 4,
+    VirtualReality = VRTour
 }

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CampSingle.Models.Enums;
 using CampSingle.Service.Services;
 using CampSingle.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -43,6 +44,44 @@ public sealed class ListingMediaController : ControllerBase
         catch (ArgumentException ex) when (ex.GetType() == typeof(ArgumentException))
         {
             return BadRequest(new { Message = ex.Message });
+        }
+    }
+
+    [HttpPost("assets")]
+    [Authorize(Roles = "Photography Company")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MediaFileService.MaxFileBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MediaFileService.MaxFileBytes)]
+    public async Task<IActionResult> UploadMediaAssets(
+        int id,
+        [FromForm] List<IFormFile> files,
+        [FromForm] MediaType type,
+        [FromServices] MediaFileService mediaFiles,
+        CancellationToken cancellationToken)
+    {
+        if (id <= 0)
+            return BadRequest(new { Message = "Invalid listing case ID." });
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+            return Unauthorized(new { Message = "User identity is missing." });
+
+        try
+        {
+            var result = await mediaFiles.UploadMediaAssetsAsync(
+                id, userId, files, type, cancellationToken);
+
+            return result is null
+                ? NotFound(new { Message = "Listing case not found." })
+                : StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { Message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { Message = exception.Message });
         }
     }
 
