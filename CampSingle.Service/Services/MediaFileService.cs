@@ -161,6 +161,30 @@ public sealed class MediaFileService(ApplicationDbContext db, IListingMediaRepos
         return await SignAsync(container.GetBlobClient(media.BlobName), ct);
     }
 
+    public async Task<(Stream Content, string ContentType, string FileName)?> DownloadMediaAssetAsync(
+        int id,
+        string userId,
+        bool isCompany,
+        CancellationToken ct)
+    {
+        var media = await db.MediaAssets.AsNoTracking()
+            .Where(m => m.Id == id && !m.IsDeleted && !m.ListingCase.IsDeleted)
+            .Select(m => new { m.ListingCaseId, m.MediaUrl, m.BlobName })
+            .SingleOrDefaultAsync(ct);
+
+        if (media is null)
+            return null;
+
+        if (!await listings.HasAccessAsync(media.ListingCaseId, userId, isCompany, ct))
+            throw new UnauthorizedAccessException();
+
+        var blobUrl = !string.IsNullOrWhiteSpace(media.BlobName)
+            ? container.GetBlobClient(media.BlobName).Uri.ToString()
+            : media.MediaUrl;
+
+        return await blobStorage.DownloadFileAsync(blobUrl, ct);
+    }
+
     private async Task<MediaAccessDto> SignAsync(BlobClient blob, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;

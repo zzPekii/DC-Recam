@@ -17,6 +17,10 @@ public interface IBlobStorageService
         string? folder = null,
         CancellationToken cancellationToken = default);
 
+    Task<(Stream Content, string ContentType, string FileName)> DownloadFileAsync(
+        string blobUrl,
+        CancellationToken cancellationToken = default);
+
     Task DeleteAsync(
         string blobName,
         CancellationToken cancellationToken = default);
