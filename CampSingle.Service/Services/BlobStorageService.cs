@@ -71,6 +71,26 @@ public sealed class BlobStorageService : IBlobStorageService
         };
     }
 
+    public async Task<(Stream Content, string ContentType, string FileName)> DownloadFileAsync(
+        string blobUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(blobUrl))
+            throw new ArgumentException("Blob URL is required.", nameof(blobUrl));
+
+        var blob = ResolveBlob(blobUrl);
+        var response = await blob.DownloadStreamingAsync(
+            new BlobDownloadOptions(),
+            cancellationToken);
+        var contentType = response.Value.Details.ContentType;
+
+        if (string.IsNullOrWhiteSpace(contentType))
+            contentType = "application/octet-stream";
+
+        var fileName = Path.GetFileName(blob.Name);
+        return (response.Value.Content, contentType, fileName);
+    }
+
     public async Task DeleteAsync(string blobName, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(blobName))
@@ -91,5 +111,24 @@ public sealed class BlobStorageService : IBlobStorageService
             return fileName;
 
         return $"{folder.Trim('/').Replace('\\', '/')}/{fileName}";
+    }
+
+    private BlobClient ResolveBlob(string blobUrl)
+    {
+        if (!Uri.TryCreate(blobUrl, UriKind.Absolute, out var uri))
+            return _containerClient.GetBlobClient(blobUrl.Trim('/'));
+
+        var containerPath = _containerClient.Uri.AbsolutePath.TrimEnd('/');
+        if (!uri.Host.Equals(_containerClient.Uri.Host, StringComparison.OrdinalIgnoreCase) ||
+            !uri.AbsolutePath.StartsWith($"{containerPath}/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The blob URL does not belong to the configured storage container.", nameof(blobUrl));
+        }
+
+        var blobName = Uri.UnescapeDataString(uri.AbsolutePath[(containerPath.Length + 1)..]);
+        if (string.IsNullOrWhiteSpace(blobName))
+            throw new ArgumentException("The blob URL does not contain a blob name.", nameof(blobUrl));
+
+        return _containerClient.GetBlobClient(blobName);
     }
 }
